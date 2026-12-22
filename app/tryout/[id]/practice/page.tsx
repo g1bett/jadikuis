@@ -26,6 +26,7 @@ export default async function TryoutPracticePage({
       tryout={data.tryout}
       mode="practice"
       isOwner={data.isOwner}
+      userId={userId}
     />
   );
 }

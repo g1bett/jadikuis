@@ -38,6 +38,7 @@ export default async function TryoutExamPage({
       mode="exam"
       durationMinutes={durationMinutes}
       isOwner={data.isOwner}
+      userId={userId}
     />
   );
 }

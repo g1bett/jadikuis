@@ -117,29 +117,60 @@ function looseNormalize(value: string): string {
     .replace(/\s+/g, '');
 }
 
+const SHORT_ANSWER_AI_TIMEOUT_MS = 20_000;
+
+function isExactNormalizedMatch(
+  userAnswer: string,
+  referenceAnswers: string[]
+): boolean {
+  const user = looseNormalize(userAnswer);
+  if (user.length === 0) return false;
+  return referenceAnswers.some((ref) => looseNormalize(ref) === user);
+}
+
 async function gradeShortAnswersWithAI(
   items: ShortAnswerItem[]
 ): Promise<Map<string, boolean>> {
   const results = new Map<string, boolean>();
   if (items.length === 0) return results;
 
+  // Fast-path: mark exact normalized matches immediately without calling Gemini.
+  const pendingForAI: ShortAnswerItem[] = [];
+  for (const item of items) {
+    if (isExactNormalizedMatch(item.userAnswer, item.referenceAnswers)) {
+      results.set(item.id, true);
+    } else {
+      pendingForAI.push(item);
+    }
+  }
+
+  if (pendingForAI.length === 0) return results;
+
   try {
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: JSON.stringify(items) }],
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: JSON.stringify(pendingForAI) }],
+          },
+        ],
+        config: {
+          systemInstruction: SHORT_ANSWER_SYSTEM_PROMPT,
+          responseMimeType: 'application/json',
+          responseSchema: SHORT_ANSWER_SCHEMA,
+          temperature: 0,
         },
-      ],
-      config: {
-        systemInstruction: SHORT_ANSWER_SYSTEM_PROMPT,
-        responseMimeType: 'application/json',
-        responseSchema: SHORT_ANSWER_SCHEMA,
-        temperature: 0,
-      },
-    });
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Short-answer AI grading timeout')),
+          SHORT_ANSWER_AI_TIMEOUT_MS
+        )
+      ),
+    ]);
 
     const parsed: unknown = JSON.parse(response.text ?? '[]');
     if (Array.isArray(parsed)) {
@@ -158,12 +189,11 @@ async function gradeShortAnswersWithAI(
   }
 
   // Fallback for anything the AI did not return: strict normalized comparison.
-  for (const item of items) {
+  for (const item of pendingForAI) {
     if (!results.has(item.id)) {
-      const user = looseNormalize(item.userAnswer);
       results.set(
         item.id,
-        item.referenceAnswers.some((ref) => looseNormalize(ref) === user)
+        isExactNormalizedMatch(item.userAnswer, item.referenceAnswers)
       );
     }
   }
@@ -184,10 +214,12 @@ export async function POST(request: NextRequest) {
   if (!isRecord(body)) {
     return jsonError('Body request tidak valid.', 400);
   }
-  const { tryoutId } = body;
+  const { tryoutId, mode } = body;
   if (typeof tryoutId !== 'string' || !UUID_REGEX.test(tryoutId)) {
     return jsonError('tryoutId tidak valid.', 400);
   }
+  const gradingMode: 'exam' | 'practice' =
+    mode === 'practice' ? 'practice' : 'exam';
   const userAnswers = parseUserAnswers(body.userAnswers);
 
   const admin = createAdminClient();
@@ -360,28 +392,32 @@ export async function POST(request: NextRequest) {
   const scorePercentage =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
 
-  const { data: attempt, error: attemptError } = await admin
-    .from('attempts')
-    .insert({
-      tryout_id: tryout.id,
-      user_id: user.id,
-      score_percentage: scorePercentage,
-      correct_count: correctCount,
-      total_questions: totalQuestions,
-    })
-    .select('id')
-    .single<{ id: string }>();
+  let attemptId: string | null = null;
+  if (gradingMode === 'exam') {
+    const { data: attempt, error: attemptError } = await admin
+      .from('attempts')
+      .insert({
+        tryout_id: tryout.id,
+        user_id: user.id,
+        score_percentage: scorePercentage,
+        correct_count: correctCount,
+        total_questions: totalQuestions,
+      })
+      .select('id')
+      .single<{ id: string }>();
 
-  if (attemptError || !attempt) {
-    console.error('[grade] insert attempt failed:', attemptError);
-    return jsonError('Gagal menyimpan hasil ujian.', 500);
+    if (attemptError || !attempt) {
+      console.error('[grade] insert attempt failed:', attemptError);
+      return jsonError('Gagal menyimpan hasil ujian.', 500);
+    }
+    attemptId = attempt.id;
   }
 
   return NextResponse.json({
     scorePercentage,
     correctCount,
     totalQuestions,
-    attemptId: attempt.id,
+    attemptId,
     gradedDetails,
     questions,
   });

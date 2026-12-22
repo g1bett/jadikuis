@@ -11,8 +11,31 @@ import {
 } from '@/lib/server/tryout-ai';
 
 const SOLVE_BATCH_SIZE = 6;
-const SOLVE_CONCURRENCY = 3;
+const SOLVE_CONCURRENCY = 5;
 const SOLVE_RETRY_ATTEMPTS = 2;
+const SOLVE_BATCH_TIMEOUT_MS = 35_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timeout (${ms}ms) while ${label}`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 function formatQuestionsForSolver(batch: Question[]): string {
   const payload = batch.map((q) => ({
@@ -113,17 +136,21 @@ async function solveSingleBatch(
 
   for (let attempt = 1; attempt <= SOLVE_RETRY_ATTEMPTS; attempt++) {
     try {
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: [{ role: 'user', parts }],
-        config: {
-          systemInstruction: SOLVE_SYSTEM_PROMPT,
-          responseMimeType: 'application/json',
-          responseSchema: SOLVE_RESPONSE_SCHEMA,
-          temperature: 0.2,
-          maxOutputTokens: 32768,
-        },
-      });
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: [{ role: 'user', parts }],
+          config: {
+            systemInstruction: SOLVE_SYSTEM_PROMPT,
+            responseMimeType: 'application/json',
+            responseSchema: SOLVE_RESPONSE_SCHEMA,
+            temperature: 0.2,
+            maxOutputTokens: 32768,
+          },
+        }),
+        SOLVE_BATCH_TIMEOUT_MS,
+        `solving batch [${batch.map((q) => q.number).join(',')}]`
+      );
 
       const text = response.text;
       if (!text) {
@@ -176,37 +203,59 @@ async function runWithConcurrency<T, R>(
 /**
  * Solves a list of questions in small focused batches (6 questions per Gemini call)
  * for high math/reasoning accuracy and fast parallel execution.
+ * Collects partial successes even when one batch fails so callers can cache
+ * completed batches before reporting an error.
  */
 export async function solveQuestionsInBatches(
   questionsToSolve: Question[]
-): Promise<Map<number, SolvedQuestionUpdate>> {
+): Promise<{
+  solved: Map<number, SolvedQuestionUpdate>;
+  failedCount: number;
+  firstError: unknown;
+}> {
   const merged = new Map<number, SolvedQuestionUpdate>();
-  if (questionsToSolve.length === 0) return merged;
+  if (questionsToSolve.length === 0) {
+    return { solved: merged, failedCount: 0, firstError: null };
+  }
 
   const batches: Question[][] = [];
   for (let i = 0; i < questionsToSolve.length; i += SOLVE_BATCH_SIZE) {
     batches.push(questionsToSolve.slice(i, i + SOLVE_BATCH_SIZE));
   }
 
+  let failedCount = 0;
+  let firstError: unknown = null;
+
   const batchResults = await runWithConcurrency(
     batches,
     SOLVE_CONCURRENCY,
-    solveSingleBatch
+    async (batch) => {
+      try {
+        return await solveSingleBatch(batch);
+      } catch (error) {
+        failedCount += 1;
+        if (!firstError) firstError = error;
+        return null;
+      }
+    }
   );
 
   for (const map of batchResults) {
+    if (!map) continue;
     for (const [num, update] of map) {
       merged.set(num, update);
     }
   }
 
-  return merged;
+  return { solved: merged, failedCount, firstError };
 }
 
 /**
  * Ensures the target questions (or all questions if `targetNumbers` is omitted)
  * have AI answers and explanations, solving only missing ones and caching the
  * merged result back into `tryouts.questions` in Supabase.
+ * Any completed batches are persisted even if another batch fails, so retries
+ * never redo already-solved questions.
  */
 export async function ensureQuestionsSolvedAndCached(
   admin: SupabaseClient,
@@ -223,42 +272,48 @@ export async function ensureQuestionsSolvedAndCached(
     return { questions: currentQuestions, solvedCount: 0 };
   }
 
-  const solvedMap = await solveQuestionsInBatches(toSolve);
-  if (solvedMap.size === 0) {
-    return { questions: currentQuestions, solvedCount: 0 };
+  const { solved: solvedMap, failedCount, firstError } =
+    await solveQuestionsInBatches(toSolve);
+
+  let mergedQuestions = currentQuestions;
+
+  if (solvedMap.size > 0) {
+    // Re-read the latest questions JSONB right before updating so concurrent
+    // on-demand requests (e.g. clicking Q1 and Q2 simultaneously) don't overwrite each other.
+    const { data: latestRow } = await admin
+      .from('tryouts')
+      .select('questions')
+      .eq('id', tryoutId)
+      .maybeSingle<{ questions: Question[] }>();
+
+    const baseQuestions =
+      latestRow && Array.isArray(latestRow.questions)
+        ? latestRow.questions
+        : currentQuestions;
+
+    mergedQuestions = baseQuestions.map((q) => {
+      const update = solvedMap.get(q.number);
+      if (!update) return q;
+      return {
+        ...q,
+        ai_answer: update.ai_answer,
+        ai_explanation: update.ai_explanation,
+        ...(update.sub_questions ? { sub_questions: update.sub_questions } : {}),
+      };
+    });
+
+    const { error: updateError } = await admin
+      .from('tryouts')
+      .update({ questions: mergedQuestions })
+      .eq('id', tryoutId);
+
+    if (updateError) {
+      console.error('[solver] failed to cache solved questions:', updateError);
+    }
   }
 
-  // Re-read the latest questions JSONB right before updating so concurrent
-  // on-demand requests (e.g. clicking Q1 and Q2 simultaneously) don't overwrite each other.
-  const { data: latestRow } = await admin
-    .from('tryouts')
-    .select('questions')
-    .eq('id', tryoutId)
-    .maybeSingle<{ questions: Question[] }>();
-
-  const baseQuestions =
-    latestRow && Array.isArray(latestRow.questions)
-      ? latestRow.questions
-      : currentQuestions;
-
-  const mergedQuestions = baseQuestions.map((q) => {
-    const update = solvedMap.get(q.number);
-    if (!update) return q;
-    return {
-      ...q,
-      ai_answer: update.ai_answer,
-      ai_explanation: update.ai_explanation,
-      ...(update.sub_questions ? { sub_questions: update.sub_questions } : {}),
-    };
-  });
-
-  const { error: updateError } = await admin
-    .from('tryouts')
-    .update({ questions: mergedQuestions })
-    .eq('id', tryoutId);
-
-  if (updateError) {
-    console.error('[solver] failed to cache solved questions:', updateError);
+  if (failedCount > 0) {
+    throw firstError ?? new Error(`${failedCount} solver batch(es) failed.`);
   }
 
   return { questions: mergedQuestions, solvedCount: solvedMap.size };

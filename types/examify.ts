@@ -73,7 +73,7 @@ export interface GradeResponse {
   scorePercentage: number;
   correctCount: number;
   totalQuestions: number;
-  attemptId: string;
+  attemptId: string | null;
   gradedDetails: GradedDetail[];
   questions?: Question[];
 }

@@ -9,6 +9,7 @@ import {
   readJsonBody,
 } from '@/lib/server/http';
 import { ensureQuestionsSolvedAndCached } from '@/lib/server/tryout-solver';
+import { needsAiSolution } from '@/lib/server/tryout-ai';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -26,10 +27,11 @@ export async function POST(request: NextRequest) {
     return jsonError('Body request tidak valid.', 400);
   }
 
-  const { tryoutId, questionNumbers } = body;
+  const { tryoutId, questionNumbers, metaOnly } = body;
   if (typeof tryoutId !== 'string' || !UUID_REGEX.test(tryoutId)) {
     return jsonError('tryoutId tidak valid.', 400);
   }
+  const returnMetaOnly = metaOnly === true;
 
   let targetNumbers: number[] | undefined;
   if (Array.isArray(questionNumbers)) {
@@ -88,6 +90,16 @@ export async function POST(request: NextRequest) {
         currentQuestions,
         targetNumbers
       );
+
+    if (returnMetaOnly) {
+      const solvedNumbers = updatedQuestions
+        .filter((q) => !needsAiSolution(q))
+        .map((q) => q.number);
+      return NextResponse.json({
+        solvedNumbers,
+        solvedCount,
+      });
+    }
 
     const targetSet = targetNumbers ? new Set(targetNumbers) : null;
     const responseQuestions = targetSet
