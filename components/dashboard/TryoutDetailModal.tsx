@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   Copy,
   Edit3,
@@ -17,7 +19,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { formatDateId } from '@/lib/format';
+import { formatDateId, formatDurationId } from '@/lib/format';
 import type { TryoutWithMeta } from '@/types/examify';
 import { EnteringTryoutSkeleton } from '@/components/cbt/EnteringTryoutSkeleton';
 import { useDashboard } from './DashboardContext';
@@ -45,7 +47,7 @@ export function TryoutDetailModal({
   const { credits, openTopUpModal, showToast } = useDashboard();
 
   const [isRenaming, setIsRenaming] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
+  const [renameValue, setRenameValue] = useState(tryout?.title ?? '');
   const [isSavingRename, setIsSavingRename] = useState(false);
 
   const [copiedCode, setCopiedCode] = useState(false);
@@ -53,6 +55,7 @@ export function TryoutDetailModal({
 
   const [showDurationPicker, setShowDurationPicker] = useState(false);
   const [examDurationInput, setExamDurationInput] = useState(15);
+  const [showHistory, setShowHistory] = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -67,11 +70,21 @@ export function TryoutDetailModal({
       setCopiedCode(false);
       setShowDurationPicker(false);
       setExamDurationInput(15);
+      setShowHistory(false);
       setConfirmDelete(false);
       setEnteringMode(null);
       router.prefetch(`/tryout/${tryout.id}/practice`);
     }
   }, [tryout, router]);
+
+  useEffect(() => {
+    if (!tryout) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [tryout, onClose]);
 
   if (!tryout) return null;
 
@@ -159,10 +172,7 @@ export function TryoutDetailModal({
       }
 
       if (!res.ok || typeof data?.maxSharedUsers !== 'number') {
-        showToast(
-          data?.error || 'Gagal menambah kapasitas share.',
-          'error'
-        );
+        showToast(data?.error || 'Gagal menambah kapasitas share.', 'error');
         return;
       }
 
@@ -194,7 +204,10 @@ export function TryoutDetailModal({
     if (enteringMode) return;
     const safeDuration = Math.max(
       1,
-      Math.min(240, Number.isFinite(examDurationInput) ? Math.round(examDurationInput) : 15)
+      Math.min(
+        240,
+        Number.isFinite(examDurationInput) ? Math.round(examDurationInput) : 15
+      )
     );
     setEnteringMode('exam');
     router.push(`/tryout/${tryout.id}/exam?duration=${safeDuration}`);
@@ -223,13 +236,15 @@ export function TryoutDetailModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 jk-backdrop"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-md bg-[var(--jk-surface)] rounded-2xl border border-[var(--jk-line)] shadow-[var(--jk-shadow-lg)] p-6 max-h-[90vh] overflow-y-auto jk-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header & Inline Rename */}
@@ -244,7 +259,7 @@ export function TryoutDetailModal({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      handleSaveRename();
+                      void handleSaveRename();
                     } else if (e.key === 'Escape') {
                       setIsRenaming(false);
                       setRenameValue(tryout.title);
@@ -252,27 +267,27 @@ export function TryoutDetailModal({
                   }}
                   maxLength={120}
                   disabled={isSavingRename}
-                  className="flex-1 min-w-0 px-3 py-1.5 text-sm font-semibold rounded-xl border border-[#1D63FF] focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  className="jk-input !h-9 !text-[14px] font-semibold"
                   autoFocus
                 />
                 <button
                   type="button"
-                  onClick={handleSaveRename}
+                  onClick={() => void handleSaveRename()}
                   disabled={isSavingRename}
-                  className="px-3 py-1.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl transition disabled:opacity-60"
+                  className="jk-btn jk-btn-primary jk-btn-sm"
                 >
                   {isSavingRename ? '...' : 'Simpan'}
                 </button>
               </div>
             ) : (
               <div className="flex items-start gap-2">
-                <h2 className="text-base font-semibold text-slate-900 leading-snug">
+                <h2 className="text-[16.5px] font-semibold text-[var(--jk-ink)] leading-snug">
                   {tryout.title}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setIsRenaming(true)}
-                  className="p-1 text-slate-400 hover:text-[#1D63FF] rounded-lg transition shrink-0 mt-0.5"
+                  className="jk-icon-btn !w-7 !h-7 shrink-0 -mt-0.5"
                   title="Rename Tryout"
                   aria-label="Rename Tryout"
                 >
@@ -280,42 +295,42 @@ export function TryoutDetailModal({
                 </button>
               </div>
             )}
-            <p className="text-xs text-slate-500 mt-1">
-              {questionCount} Soal • Dibuat {formatDateId(tryout.created_at)}
+            <p className="text-[12.5px] text-[var(--jk-muted)] mt-1">
+              {questionCount} Soal · Dibuat {formatDateId(tryout.created_at)}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition shrink-0"
+            className="jk-icon-btn !w-8 !h-8 shrink-0"
             aria-label="Tutup modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Share Code & Capacity Control */}
-        <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-3.5 mb-5 space-y-3">
+        {/* Share Code & Capacity Control (top card, matching clean classic layout) */}
+        <div className="rounded-2xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] p-3.5 mb-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
-                <Share2 className="w-3 h-3 text-[#1D63FF]" />
+              <div className="text-[11.5px] font-medium text-[var(--jk-muted)] flex items-center gap-1.5">
+                <Share2 className="w-3 h-3 text-[var(--jk-brand)]" />
                 <span>Kode Share 6 Digit</span>
               </div>
-              <div className="text-sm font-mono font-bold tracking-widest text-slate-900 mt-0.5">
+              <div className="text-[15px] jk-mono font-bold tracking-[0.14em] text-[var(--jk-ink)] mt-0.5">
                 {tryout.share_code}
               </div>
             </div>
             <button
               type="button"
-              onClick={handleCopyShareCode}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition cursor-pointer"
+              onClick={() => void handleCopyShareCode()}
+              className="jk-btn jk-btn-outline jk-btn-sm !h-8 !text-[12px]"
             >
               {copiedCode ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-600">Tersalin</span>
+                  <Check className="w-3.5 h-3.5 text-[var(--jk-green)]" />
+                  <span className="text-[var(--jk-green)]">Tersalin</span>
                 </>
               ) : (
                 <>
@@ -326,18 +341,22 @@ export function TryoutDetailModal({
             </button>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-200/70 flex items-center justify-between gap-2">
-            <div className="text-[11px] text-slate-600">
+          <div className="pt-2.5 border-t border-[var(--jk-line)] flex items-center justify-between gap-2">
+            <div className="text-[12px] text-[var(--jk-muted)]">
               Kapasitas Share:{' '}
-              <strong className={isShareFull ? 'text-red-600' : 'text-slate-900'}>
+              <strong
+                className={
+                  isShareFull ? 'text-[var(--jk-red)]' : 'text-[var(--jk-ink)]'
+                }
+              >
                 {tryout.sharedCount} / {tryout.max_shared_users} orang
               </strong>
             </div>
             <button
               type="button"
-              onClick={handleExpandShareCapacity}
+              onClick={() => void handleExpandShareCapacity()}
               disabled={isExpanding}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 transition disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-lg bg-[var(--jk-marker-soft)] hover:bg-[var(--jk-marker)]/70 text-[#7c5c00] border border-[var(--jk-marker-edge)]/40 transition disabled:opacity-60 cursor-pointer"
             >
               {isExpanding ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -354,52 +373,61 @@ export function TryoutDetailModal({
           <button
             type="button"
             onClick={handleStartPractice}
-            className="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-200 hover:border-[#1D63FF] hover:bg-blue-50/40 transition text-left group cursor-pointer"
+            className="w-full flex items-center justify-between px-4 py-3 rounded-2xl border border-[var(--jk-line)] bg-[var(--jk-surface)] hover:border-[var(--jk-brand)] hover:bg-[var(--jk-brand-soft)]/35 transition text-left group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#1D63FF] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--jk-brand-soft)] text-[var(--jk-brand)] flex items-center justify-center shrink-0">
                 <BookOpen className="w-4 h-4" />
               </div>
-              <div>
-                <div className="text-sm font-semibold text-slate-900 group-hover:text-[#1D63FF]">
-                  Mode Latihan
-                </div>
-                <div className="text-[11px] text-slate-500">
-                  Tanpa batas waktu &amp; tersedia tombol solusi di setiap soal
-                </div>
+              <div className="text-[14.5px] font-semibold text-[var(--jk-ink)] group-hover:text-[var(--jk-brand)] transition">
+                Mode Latihan
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            <ChevronRight className="w-4 h-4 text-[var(--jk-faint)] shrink-0" />
           </button>
 
           {!showDurationPicker ? (
             <button
               type="button"
               onClick={() => setShowDurationPicker(true)}
-              className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#1D63FF] hover:bg-blue-700 text-white transition text-left shadow-sm cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-[var(--jk-brand)] hover:bg-[var(--jk-brand-ink)] text-white transition text-left shadow-[0_6px_18px_-8px_rgba(37,88,217,0.48)] cursor-pointer"
             >
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                   <Play className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="text-sm font-semibold">Mode Ujian</div>
-                  <div className="text-[11px] text-blue-100">
-                    Atur timer ujian &amp; evaluasi skor otomatis di akhir
-                  </div>
-                </div>
+                <div className="text-[14.5px] font-semibold">Mode Ujian</div>
               </div>
-              <ChevronRight className="w-4 h-4 text-blue-200 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-white/75 shrink-0" />
             </button>
           ) : (
-            <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/40 space-y-3">
+            <div className="p-3.5 rounded-2xl border border-[var(--jk-brand-border)] bg-[var(--jk-brand-soft)]/45 space-y-3 jk-fade-in">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="exam-duration-input"
-                  className="text-xs font-semibold text-slate-800"
+                  className="text-[12.5px] font-semibold text-[var(--jk-ink)]"
                 >
                   Set Waktu Ujian (Menit)
                 </label>
+                <div className="flex items-center gap-1.5">
+                  {[15, 30, 60].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setExamDurationInput(m)}
+                      className={`px-2 h-7 rounded-lg text-[11.5px] font-semibold transition cursor-pointer ${
+                        examDurationInput === m
+                          ? 'bg-[var(--jk-brand)] text-white'
+                          : 'bg-white text-[var(--jk-ink-2)] border border-[var(--jk-line)]'
+                      }`}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
                 <input
                   id="exam-duration-input"
                   type="number"
@@ -410,56 +438,95 @@ export function TryoutDetailModal({
                     const parsed = Number(e.target.value);
                     setExamDurationInput(Number.isNaN(parsed) ? 1 : parsed);
                   }}
-                  className="w-20 px-2.5 py-1 text-sm font-semibold text-center rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#1D63FF]"
+                  className="jk-input !w-20 !h-9 text-center jk-mono font-semibold"
                 />
+                <button
+                  type="button"
+                  onClick={handleStartExam}
+                  className="jk-btn jk-btn-primary !h-9 flex-1 text-[13px]"
+                >
+                  Mulai Ujian ({Math.max(1, Math.min(240, examDurationInput || 1))}{' '}
+                  Menit)
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleStartExam}
-                className="w-full py-2 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl transition cursor-pointer"
-              >
-                Mulai Ujian ({Math.max(1, Math.min(240, examDurationInput || 1))} Menit)
-              </button>
             </div>
           )}
         </div>
 
-        {/* Riwayat Nilai Ujian */}
-        <div className="mt-5 pt-4 border-t border-slate-100">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
-            <History className="w-3.5 h-3.5 text-[#1D63FF]" />
-            <span>Riwayat Nilai Ujian</span>
-          </div>
-          {tryout.attempts.length > 0 ? (
-            <div className="space-y-1.5">
-              {tryout.attempts.slice(0, 5).map((att) => (
-                <div
-                  key={att.id}
-                  className="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/60"
-                >
-                  <span className="text-slate-500">
-                    {formatDateId(att.created_at)}
-                  </span>
-                  <span className="font-semibold text-slate-800">
-                    {att.score_percentage}% ({att.correct_count}/{att.total_questions} benar)
-                  </span>
+        {/* Collapsible Riwayat Pengerjaan */}
+        <div className="mt-5 pt-4 border-t border-[var(--jk-line)]">
+          <button
+            type="button"
+            onClick={() => setShowHistory((prev) => !prev)}
+            aria-expanded={showHistory}
+            className="w-full flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[var(--jk-ink-2)] hover:text-[var(--jk-ink)] transition cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <ChevronDown
+                className={`w-4 h-4 text-[var(--jk-muted)] transition-transform duration-200 ${
+                  showHistory ? 'rotate-0' : '-rotate-90'
+                }`}
+              />
+              <History className="w-3.5 h-3.5 text-[var(--jk-brand)]" />
+              <span>Riwayat Pengerjaan</span>
+            </span>
+            <span className="jk-mono text-[11.5px] font-medium text-[var(--jk-faint)]">
+              {tryout.attempts.length}
+            </span>
+          </button>
+
+          {showHistory && (
+            <div className="mt-2.5 jk-fade-in">
+              {tryout.attempts.length > 0 ? (
+                <div className="space-y-1.5">
+                  {tryout.attempts.slice(0, 5).map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center justify-between gap-2 text-[12.5px] bg-[var(--jk-sunken)] px-3 py-2 rounded-xl border border-[var(--jk-line)]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[var(--jk-muted)] truncate">
+                          {formatDateId(att.created_at)}
+                        </span>
+                        <span
+                          className={`jk-chip !h-5 !px-2 !text-[10.5px] ${
+                            att.mode === 'practice'
+                              ? 'jk-chip-green'
+                              : 'jk-chip-brand'
+                          }`}
+                        >
+                          {att.mode === 'practice' ? 'Latihan' : 'Ujian'}
+                        </span>
+                      </div>
+                      <span className="font-semibold text-[var(--jk-ink)] shrink-0">
+                        {att.score_percentage}% ({att.correct_count}/
+                        {att.total_questions} benar)
+                        {typeof att.duration_seconds === 'number' && (
+                          <span className="font-normal text-[var(--jk-faint)]">
+                            {' '}
+                            · {formatDurationId(att.duration_seconds)}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <p className="text-[12.5px] text-[var(--jk-faint)] pl-5">
+                  Belum ada riwayat pengerjaan untuk paket ini.
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-xs text-slate-400">
-              Belum ada riwayat ujian untuk paket ini.
-            </p>
           )}
         </div>
 
         {/* Footer Actions */}
-        <div className="mt-5 pt-3 border-t border-slate-100 flex justify-between items-center gap-2">
-          <div className="flex items-center gap-3">
+        <div className="mt-5 pt-3.5 border-t border-[var(--jk-line)] flex justify-between items-center gap-2">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => setIsRenaming(true)}
-              className="text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer"
+              className="text-[12.5px] text-[var(--jk-muted)] hover:text-[var(--jk-ink)] transition cursor-pointer"
             >
               Rename
             </button>
@@ -469,7 +536,7 @@ export function TryoutDetailModal({
                 onClose();
                 router.push(`/tryout/${tryout.id}/edit`);
               }}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#1D63FF] hover:text-blue-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--jk-brand-ink)] hover:text-[var(--jk-brand)] transition cursor-pointer"
             >
               <FileEdit className="w-3.5 h-3.5" />
               <span>Edit Soal &amp; Kunci</span>
@@ -482,15 +549,15 @@ export function TryoutDetailModal({
                 type="button"
                 onClick={() => setConfirmDelete(false)}
                 disabled={isDeleting}
-                className="text-xs text-slate-500 hover:text-slate-800"
+                className="text-[12.5px] text-[var(--jk-muted)] hover:text-[var(--jk-ink)] cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => void handleDelete()}
                 disabled={isDeleting}
-                className="px-2.5 py-1 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition disabled:opacity-60"
+                className="jk-btn jk-btn-danger jk-btn-sm !h-7 !text-[12px]"
               >
                 {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
@@ -499,7 +566,7 @@ export function TryoutDetailModal({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-red-600 transition"
+              className="inline-flex items-center gap-1 text-[12.5px] text-[var(--jk-faint)] hover:text-[var(--jk-red)] transition cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Hapus</span>
@@ -509,4 +576,7 @@ export function TryoutDetailModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }

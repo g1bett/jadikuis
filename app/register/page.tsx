@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { isDisposableEmail } from '@/lib/disposable-emails';
 import { Logo } from '@/components/Logo';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
@@ -71,152 +71,143 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/70 shadow-sm p-7">
-        <div className="flex flex-col items-center text-center mb-6">
-          <Link href="/" aria-label="JadiKuis Beranda" className="mb-3">
-            <Logo orientation="stacked" iconSize={52} textClassName="text-2xl" />
-          </Link>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 mb-3">
-            +2 Kuota Gratis
-          </span>
+    <div className="min-h-screen jk-hero-glow flex flex-col">
+      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between">
+        <Link href="/" aria-label="JadiKuis Beranda">
+          <Logo iconSize={28} textClassName="text-lg" />
+        </Link>
+        <Link href="/login" className="jk-btn jk-btn-ghost jk-btn-sm">
+          Sudah punya akun? Masuk
+        </Link>
+      </header>
 
-          <h1 className="text-xl font-semibold text-[#0F172A] mb-1">
-            Buat Akun Baru
-          </h1>
-          <p className="text-xs text-slate-500">
-            Daftar sekarang dan langsung dapatkan 2 kuota tryout gratis.
+      <main className="flex-1 flex items-center justify-center px-5 pb-16">
+        <div className="w-full max-w-[420px] jk-card p-6 sm:p-8 space-y-5 jk-fade-in">
+          <div className="space-y-1.5">
+            <h1 className="jk-display text-[28px] leading-tight text-[var(--jk-ink)]">
+              Buat akun baru
+            </h1>
+            <p className="text-[13.5px] text-[var(--jk-muted)]">
+              Daftar sekarang dan langsung dapatkan 2 kuota tryout gratis.
+            </p>
+          </div>
+
+          {errorMsg && (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 px-3.5 py-2.5 text-[13px] text-[var(--jk-red)]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-green-soft)] border border-[var(--jk-green)]/25 px-3.5 py-2.5 text-[13px] text-[var(--jk-green)]">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          <GoogleAuthButton
+            label="Daftar dengan Google"
+            mode="signup"
+            disabled={isLoading}
+            onError={(msg) => {
+              setSuccessMsg(null);
+              setErrorMsg(msg);
+            }}
+          />
+
+          <div className="flex items-center gap-3 text-[12px] text-[var(--jk-faint)]">
+            <span className="flex-1 h-px bg-[var(--jk-line)]" />
+            <span>atau daftar dengan email</span>
+            <span className="flex-1 h-px bg-[var(--jk-line)]" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="fullName" className="jk-label">
+                Nama lengkap
+              </label>
+              <input
+                id="fullName"
+                type="text"
+                required
+                autoComplete="name"
+                placeholder="Contoh: Raka Pradipta"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="jk-input"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="email" className="jk-label">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="nama@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="jk-input"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="password" className="jk-label">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="Minimal 6 karakter"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="jk-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="jk-btn jk-btn-primary w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>Daftar &amp; Klaim 2 Kuota</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="text-center text-[12.5px] text-[var(--jk-muted)]">
+            Sudah punya akun?{' '}
+            <Link href="/login" className="font-semibold jk-link">
+              Masuk
+            </Link>
+          </p>
+
+          <p className="pt-4 border-t border-[var(--jk-line)] text-center text-[11.5px] text-[var(--jk-faint)]">
+            Dengan mendaftar, kamu menyetujui{' '}
+            <Link href="/terms" className="underline hover:text-[var(--jk-ink-2)]">
+              Syarat &amp; Ketentuan
+            </Link>{' '}
+            dan{' '}
+            <Link href="/privacy" className="underline hover:text-[var(--jk-ink-2)]">
+              Kebijakan Privasi
+            </Link>
+            .
           </p>
         </div>
-
-        {errorMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 text-xs text-red-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {successMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 px-3.5 py-2.5 text-xs text-emerald-700">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-            <span>{successMsg}</span>
-          </div>
-        )}
-
-        <GoogleAuthButton
-          label="Daftar dengan Google"
-          mode="signup"
-          disabled={isLoading}
-          onError={(msg) => {
-            setSuccessMsg(null);
-            setErrorMsg(msg);
-          }}
-        />
-
-        <div className="relative my-5">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
-            <div className="w-full border-t border-slate-200" />
-          </div>
-          <div className="relative flex justify-center text-[11px]">
-            <span className="bg-white px-3 text-slate-400">
-              atau daftar dengan email
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <label
-              htmlFor="fullName"
-              className="block text-xs font-medium text-slate-700 mb-1"
-            >
-              Nama
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              required
-              autoComplete="name"
-              placeholder="Contoh: Sukindi Jagung"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-xs font-medium text-slate-700 mb-1"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-xs font-medium text-slate-700 mb-1"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              placeholder="Minimal 6 karakter"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-2.5 text-sm font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
-          >
-            {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>
-              {isLoading ? 'Mendaftarkan...' : 'Daftar & Klaim 2 Kuota'}
-            </span>
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-xs text-slate-500">
-          Sudah punya akun?{' '}
-          <Link
-            href="/login"
-            className="text-[#1D63FF] font-semibold hover:underline"
-          >
-            Masuk
-          </Link>
-        </p>
-
-        <p className="mt-4 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
-          Dengan mendaftar, kamu menyetujui{' '}
-          <Link href="/terms" className="underline hover:text-slate-600">
-            Syarat &amp; Ketentuan
-          </Link>{' '}
-          dan{' '}
-          <Link href="/privacy" className="underline hover:text-slate-600">
-            Kebijakan Privasi
-          </Link>
-          .
-        </p>
-      </div>
+      </main>
     </div>
   );
 }

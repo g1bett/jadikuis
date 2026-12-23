@@ -228,12 +228,18 @@ export async function POST(request: NextRequest) {
   if (!isRecord(body)) {
     return jsonError('Body request tidak valid.', 400);
   }
-  const { tryoutId, mode } = body;
+  const { tryoutId, mode, durationSeconds: rawDurationSeconds } = body;
   if (typeof tryoutId !== 'string' || !UUID_REGEX.test(tryoutId)) {
     return jsonError('tryoutId tidak valid.', 400);
   }
   const gradingMode: 'exam' | 'practice' =
     mode === 'practice' ? 'practice' : 'exam';
+  const durationSeconds =
+    typeof rawDurationSeconds === 'number' &&
+    Number.isFinite(rawDurationSeconds) &&
+    rawDurationSeconds >= 0
+      ? Math.min(86_400, Math.round(rawDurationSeconds))
+      : null;
   const userAnswers = parseUserAnswers(body.userAnswers);
 
   const admin = createAdminClient();
@@ -406,24 +412,48 @@ export async function POST(request: NextRequest) {
   const scorePercentage =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
 
+  // Persist BOTH exam and practice attempts (with automatic fallback if DB hasn't added mode/duration_seconds yet)
   let attemptId: string | null = null;
-  if (gradingMode === 'exam') {
-    const { data: attempt, error: attemptError } = await admin
+  const baseAttemptPayload = {
+    tryout_id: tryout.id,
+    user_id: user.id,
+    score_percentage: scorePercentage,
+    correct_count: correctCount,
+    total_questions: totalQuestions,
+  };
+
+  let { data: attempt, error: attemptError } = await admin
+    .from('attempts')
+    .insert({
+      ...baseAttemptPayload,
+      mode: gradingMode,
+      duration_seconds: durationSeconds,
+    })
+    .select('id')
+    .single<{ id: string }>();
+
+  const isMissingHistoryColumns =
+    attemptError &&
+    (attemptError.code === '42703' ||
+      attemptError.code === 'PGRST204' ||
+      /mode|duration_seconds/i.test(attemptError.message || ''));
+
+  if (isMissingHistoryColumns) {
+    const fallback = await admin
       .from('attempts')
-      .insert({
-        tryout_id: tryout.id,
-        user_id: user.id,
-        score_percentage: scorePercentage,
-        correct_count: correctCount,
-        total_questions: totalQuestions,
-      })
+      .insert(baseAttemptPayload)
       .select('id')
       .single<{ id: string }>();
+    attempt = fallback.data;
+    attemptError = fallback.error;
+  }
 
-    if (attemptError || !attempt) {
-      console.error('[grade] insert attempt failed:', attemptError);
+  if (attemptError || !attempt) {
+    console.error('[grade] insert attempt failed:', attemptError);
+    if (gradingMode === 'exam') {
       return jsonError('Gagal menyimpan hasil ujian.', 500);
     }
+  } else {
     attemptId = attempt.id;
   }
 
@@ -431,6 +461,7 @@ export async function POST(request: NextRequest) {
     scorePercentage,
     correctCount,
     totalQuestions,
+    durationSeconds,
     attemptId,
     gradedDetails,
     questions,

@@ -240,8 +240,8 @@ export function GoogleAuthButton({
     return (
       <div className="relative w-full">
         {isAuthenticating && (
-          <div className="w-full py-2.5 px-4 text-sm font-medium bg-slate-50 text-slate-600 border border-slate-200 rounded-xl inline-flex items-center justify-center gap-2.5">
-            <Loader2 className="w-4 h-4 animate-spin text-[#1D63FF]" />
+          <div className="w-full h-[42px] px-4 text-sm font-medium bg-[var(--jk-sunken)] text-[var(--jk-ink-2)] border border-[var(--jk-line)] rounded-xl inline-flex items-center justify-center gap-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--jk-brand)]" />
             <span>Masuk dengan Google...</span>
           </div>
         )}
@@ -254,7 +254,7 @@ export function GoogleAuthButton({
         />
 
         {!isGisReady && !isAuthenticating && (
-          <div className="absolute inset-0 w-full py-2.5 px-4 text-sm font-medium bg-white text-slate-400 border border-slate-200 rounded-xl inline-flex items-center justify-center gap-2">
+          <div className="absolute inset-0 w-full h-[42px] px-4 text-sm font-medium bg-[var(--jk-surface)] text-[var(--jk-faint)] border border-[var(--jk-line)] rounded-xl inline-flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>Memuat tombol Google...</span>
           </div>
@@ -268,7 +268,7 @@ export function GoogleAuthButton({
       type="button"
       onClick={handleFallbackOAuth}
       disabled={disabled || isAuthenticating}
-      className="w-full py-2.5 px-4 text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl shadow-xs transition disabled:opacity-60 inline-flex items-center justify-center gap-2.5 cursor-pointer"
+      className="jk-btn jk-btn-outline w-full"
     >
       {isAuthenticating ? (
         <Loader2 className="w-4 h-4 animate-spin text-slate-500" />

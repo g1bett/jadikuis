@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
-  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -13,9 +14,9 @@ import {
   Eye,
   EyeOff,
   Flag,
+  History,
   Loader2,
   RotateCcw,
-  Square,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -25,7 +26,9 @@ import type {
   Tryout,
   UserAnswer,
 } from '@/types/examify';
+import { formatDurationId } from '@/lib/format';
 import { LatexText, hasEmbeddedTable } from '@/components/LatexText';
+import { Segmented } from '@/components/ui/Primitives';
 import {
   AnswerComparisonBox,
   formatAnswerDisplay,
@@ -48,6 +51,7 @@ interface CbtDraft {
   revealedSolutions?: Record<number, boolean>;
   durationMinutes?: number;
   expiresAt?: number | null;
+  startedAt?: number;
   updatedAt: number;
 }
 
@@ -124,6 +128,10 @@ function readDraftFromStorage(key: string): CbtDraft | null {
         typeof parsed.expiresAt === 'number' && Number.isFinite(parsed.expiresAt)
           ? parsed.expiresAt
           : null,
+      startedAt:
+        typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt)
+          ? parsed.startedAt
+          : undefined,
       updatedAt:
         typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
     };
@@ -192,14 +200,24 @@ async function fetchJsonWithRetry<T>(
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (signal?.aborted) {
-      return { ok: false, status: 0, data: null, errorMessage: 'Permintaan dibatalkan.' };
+      return {
+        ok: false,
+        status: 0,
+        data: null,
+        errorMessage: 'Permintaan dibatalkan.',
+      };
     }
 
     if (attempt > 0) {
       onRetry?.(attempt, maxRetries);
       await new Promise((resolve) => setTimeout(resolve, 900 * attempt));
       if (signal?.aborted) {
-        return { ok: false, status: 0, data: null, errorMessage: 'Permintaan dibatalkan.' };
+        return {
+          ok: false,
+          status: 0,
+          data: null,
+          errorMessage: 'Permintaan dibatalkan.',
+        };
       }
     }
 
@@ -239,7 +257,12 @@ async function fetchJsonWithRetry<T>(
       }
     } catch {
       if (signal?.aborted && !timedOut) {
-        return { ok: false, status: 0, data: null, errorMessage: 'Permintaan dibatalkan.' };
+        return {
+          ok: false,
+          status: 0,
+          data: null,
+          errorMessage: 'Permintaan dibatalkan.',
+        };
       }
       lastStatus = 0;
       lastError = timedOut
@@ -281,7 +304,8 @@ const ExamCountdownTimer = React.memo(function ExamCountdownTimer({
     return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
   }, [expiresAt, fallbackSeconds]);
 
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(fallbackSeconds);
+  const [timeLeftSeconds, setTimeLeftSeconds] =
+    useState<number>(fallbackSeconds);
   const onExpireRef = useRef(onExpire);
   const hasTriggeredExpireRef = useRef(false);
 
@@ -309,9 +333,7 @@ const ExamCountdownTimer = React.memo(function ExamCountdownTimer({
     tick();
     const timer = setInterval(tick, 500);
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        tick();
-      }
+      if (document.visibilityState === 'visible') tick();
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -325,25 +347,58 @@ const ExamCountdownTimer = React.memo(function ExamCountdownTimer({
 
   return (
     <div
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold font-mono border ${
+      className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-[13px] font-semibold jk-mono border ${
         isLow
-          ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
-          : 'bg-slate-50 text-slate-700 border-slate-200/80'
+          ? 'bg-[var(--jk-red-soft)] text-[var(--jk-red)] border-[var(--jk-red)]/35 animate-pulse'
+          : 'bg-[var(--jk-sunken)] text-[var(--jk-ink)] border-[var(--jk-line)]'
       }`}
       aria-label="Sisa waktu ujian"
     >
       <Clock
-        className={`w-3.5 h-3.5 ${isLow ? 'text-red-600' : 'text-[#1D63FF]'}`}
+        className={`w-3.5 h-3.5 ${
+          isLow ? 'text-[var(--jk-red)]' : 'text-[var(--jk-brand)]'
+        }`}
       />
       <span>{formatTimer(timeLeftSeconds)}</span>
     </div>
   );
 });
 
+const PracticeElapsedTimer = React.memo(function PracticeElapsedTimer({
+  startedAt,
+  paused,
+}: {
+  startedAt: number | null;
+  paused: boolean;
+}) {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (paused || startedAt === null) return;
+    const tick = () => {
+      setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [paused, startedAt]);
+
+  return (
+    <div
+      className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-[13px] font-semibold jk-mono border border-[var(--jk-line)] bg-[var(--jk-sunken)] text-[var(--jk-ink-2)]"
+      title="Waktu berjalan"
+      aria-label="Waktu berjalan"
+    >
+      <Clock className="w-3.5 h-3.5 text-[var(--jk-muted)]" />
+      <span>{formatTimer(elapsed)}</span>
+    </div>
+  );
+});
+
 function getQuestionTypeBadge(type: QuestionType): string {
-  if (type === 'single_choice') return 'Pilihan Ganda';
-  if (type === 'multiple_choice') return 'Pilih Lebih dari 1';
-  return 'Isian Singkat';
+  if (type === 'single_choice') return 'Pilihan ganda';
+  if (type === 'multiple_choice') return 'Pilih lebih dari satu';
+  return 'Isian singkat';
 }
 
 function isQuestionAnswered(answer: UserAnswer | undefined): boolean {
@@ -392,7 +447,10 @@ export function CbtEngine({
 
   const safeDuration = Math.max(
     1,
-    Math.min(240, Number.isFinite(durationMinutes) ? Math.round(durationMinutes) : 15)
+    Math.min(
+      240,
+      Number.isFinite(durationMinutes) ? Math.round(durationMinutes) : 15
+    )
   );
   const draftStorageKey = useMemo(
     () => getDraftStorageKey(userId, tryout.id, mode),
@@ -400,7 +458,9 @@ export function CbtEngine({
   );
 
   const [currentQIndex, setCurrentQIndex] = useState(0);
-  const [userAnswers, setUserAnswers] = useState<Record<number, UserAnswer>>({});
+  const [userAnswers, setUserAnswers] = useState<Record<number, UserAnswer>>(
+    {}
+  );
   const [flaggedQuestions, setFlaggedQuestions] = useState<
     Record<number, boolean>
   >({});
@@ -415,6 +475,7 @@ export function CbtEngine({
   >({});
   const inFlightSolveRef = useRef<Set<number>>(new Set());
 
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [examExpiresAt, setExamExpiresAt] = useState<number | null>(null);
   const [isExamExpiredOnLoad, setIsExamExpiredOnLoad] = useState(false);
   const [draftRestoredNotice, setDraftRestoredNotice] = useState(false);
@@ -427,11 +488,14 @@ export function CbtEngine({
   const [isExiting, setIsExiting] = useState(false);
   const [gradeError, setGradeError] = useState<string | null>(null);
   const [examResult, setExamResult] = useState<GradeResponse | null>(null);
+  const [completedDurationSeconds, setCompletedDurationSeconds] = useState<
+    number | null
+  >(null);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
 
-  // Refs for fresh state access inside async submit & unload handlers
   const draftHydratedRef = useRef(false);
   const isSubmittingRef = useRef(false);
+  const sessionStartedAtRef = useRef<number>(0);
   const examResultRef = useRef<GradeResponse | null>(null);
   const questionsRef = useRef<Question[]>(questions);
   const userAnswersRef = useRef<Record<number, UserAnswer>>(userAnswers);
@@ -442,6 +506,7 @@ export function CbtEngine({
     revealedSolutions: {},
     durationMinutes: safeDuration,
     expiresAt: null,
+    startedAt: 0,
     updatedAt: 0,
   });
   const bgSolveAbortRef = useRef<AbortController | null>(null);
@@ -472,18 +537,21 @@ export function CbtEngine({
     examResultRef.current = examResult;
   }, [examResult]);
 
-  // 1. Hydrate draft from localStorage on mount (refresh / tab-switch safe)
+  // 1. Hydrate draft from localStorage on mount
   useEffect(() => {
     draftHydratedRef.current = false;
     const saved = readDraftFromStorage(draftStorageKey);
     const maxIndex = Math.max(0, questionsRef.current.length - 1);
+    const now = Date.now();
 
     if (saved) {
       const clampedIndex = Math.min(saved.currentQIndex, maxIndex);
       const hasAnySavedAnswers = Object.values(saved.userAnswers).some((ans) =>
         isQuestionAnswered(ans)
       );
-      const hasAnySavedFlags = Object.values(saved.flaggedQuestions).some(Boolean);
+      const hasAnySavedFlags = Object.values(saved.flaggedQuestions).some(
+        Boolean
+      );
 
       setUserAnswers(saved.userAnswers);
       userAnswersRef.current = saved.userAnswers;
@@ -501,15 +569,22 @@ export function CbtEngine({
           typeof saved.expiresAt === 'number' &&
           saved.durationMinutes === safeDuration
         ) {
+          const restoredStart =
+            saved.startedAt ?? saved.expiresAt - safeDuration * 60 * 1000;
+          sessionStartedAtRef.current = restoredStart;
+          setSessionStartedAt(restoredStart);
           setExamExpiresAt(saved.expiresAt);
-          setIsExamExpiredOnLoad(saved.expiresAt <= Date.now());
+          setIsExamExpiredOnLoad(saved.expiresAt <= now);
           latestDraftRef.current = {
             ...saved,
             currentQIndex: clampedIndex,
             durationMinutes: safeDuration,
+            startedAt: restoredStart,
           };
         } else {
-          const freshExpiresAt = Date.now() + safeDuration * 60 * 1000;
+          const freshExpiresAt = now + safeDuration * 60 * 1000;
+          sessionStartedAtRef.current = now;
+          setSessionStartedAt(now);
           setExamExpiresAt(freshExpiresAt);
           setIsExamExpiredOnLoad(false);
           latestDraftRef.current = {
@@ -517,27 +592,46 @@ export function CbtEngine({
             currentQIndex: clampedIndex,
             durationMinutes: safeDuration,
             expiresAt: freshExpiresAt,
-            updatedAt: Date.now(),
+            startedAt: now,
+            updatedAt: now,
           };
         }
       } else {
+        const restoredStart = saved.startedAt ?? now;
+        sessionStartedAtRef.current = restoredStart;
+        setSessionStartedAt(restoredStart);
         latestDraftRef.current = {
           ...saved,
           currentQIndex: clampedIndex,
+          startedAt: restoredStart,
         };
       }
-    } else if (mode === 'exam') {
-      const freshExpiresAt = Date.now() + safeDuration * 60 * 1000;
-      setExamExpiresAt(freshExpiresAt);
-      setIsExamExpiredOnLoad(false);
-      latestDraftRef.current = {
-        userAnswers: {},
-        flaggedQuestions: {},
-        currentQIndex: 0,
-        durationMinutes: safeDuration,
-        expiresAt: freshExpiresAt,
-        updatedAt: Date.now(),
-      };
+    } else {
+      sessionStartedAtRef.current = now;
+      setSessionStartedAt(now);
+      if (mode === 'exam') {
+        const freshExpiresAt = now + safeDuration * 60 * 1000;
+        setExamExpiresAt(freshExpiresAt);
+        setIsExamExpiredOnLoad(false);
+        latestDraftRef.current = {
+          userAnswers: {},
+          flaggedQuestions: {},
+          currentQIndex: 0,
+          durationMinutes: safeDuration,
+          expiresAt: freshExpiresAt,
+          startedAt: now,
+          updatedAt: now,
+        };
+      } else {
+        latestDraftRef.current = {
+          userAnswers: {},
+          flaggedQuestions: {},
+          currentQIndex: 0,
+          revealedSolutions: {},
+          startedAt: now,
+          updatedAt: now,
+        };
+      }
     }
 
     draftHydratedRef.current = true;
@@ -551,6 +645,7 @@ export function CbtEngine({
       userAnswers,
       flaggedQuestions,
       currentQIndex,
+      startedAt: sessionStartedAtRef.current,
       ...(mode === 'practice' ? { revealedSolutions } : {}),
       ...(mode === 'exam'
         ? { durationMinutes: safeDuration, expiresAt: examExpiresAt }
@@ -582,9 +677,7 @@ export function CbtEngine({
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushDraft();
-      }
+      if (document.visibilityState === 'hidden') flushDraft();
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -598,9 +691,14 @@ export function CbtEngine({
     };
   }, [draftStorageKey]);
 
-  // 4. Silent background pre-solving so Submit is near-instant!
+  // 4. Silent background pre-solving so Submit is near-instant
   useEffect(() => {
-    if (examResult || isGrading || isExiting || questionsRef.current.length === 0) {
+    if (
+      examResult ||
+      isGrading ||
+      isExiting ||
+      questionsRef.current.length === 0
+    ) {
       return;
     }
 
@@ -608,7 +706,6 @@ export function CbtEngine({
     bgSolveAbortRef.current = controller;
 
     const runBackgroundPreSolve = async () => {
-      // Wait briefly so initial paint & interactions have full priority
       await new Promise((resolve) => setTimeout(resolve, 1500));
       if (controller.signal.aborted) return;
 
@@ -627,7 +724,9 @@ export function CbtEngine({
               resolve();
             };
             document.addEventListener('visibilitychange', onVisible);
-            controller.signal.addEventListener('abort', onAbort, { once: true });
+            controller.signal.addEventListener('abort', onAbort, {
+              once: true,
+            });
           });
           if (controller.signal.aborted) return;
         }
@@ -656,10 +755,7 @@ export function CbtEngine({
           }
         );
 
-        if (!res.ok || controller.signal.aborted) {
-          // Stop quietly on any background failure; submit will handle remaining items
-          return;
-        }
+        if (!res.ok || controller.signal.aborted) return;
 
         if (Array.isArray(res.data?.solvedNumbers)) {
           for (const num of res.data.solvedNumbers) {
@@ -683,7 +779,6 @@ export function CbtEngine({
           }
         }
 
-        // Small breathing pause between background batches
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
     };
@@ -747,11 +842,10 @@ export function CbtEngine({
     [tryout.id]
   );
 
-  // 5. Optimized, chunked, auto-retrying submit for BOTH exam & practice modes
+  // 5. Chunked, auto-retrying submit for BOTH exam & practice modes (saving elapsed duration!)
   const handleSubmitSession = useCallback(async () => {
     if (isSubmittingRef.current) return;
 
-    // Immediately flush latest answers to localStorage before network work
     if (draftHydratedRef.current) {
       writeDraftToStorage(draftStorageKey, {
         ...latestDraftRef.current,
@@ -768,6 +862,11 @@ export function CbtEngine({
       return;
     }
 
+    const startedAt = sessionStartedAtRef.current || Date.now();
+    const rawElapsed = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+    const computedDurationSeconds =
+      mode === 'exam' ? Math.min(safeDuration * 60, rawElapsed) : rawElapsed;
+
     isSubmittingRef.current = true;
     bgSolveAbortRef.current?.abort();
     setShowConfirmFinish(false);
@@ -775,8 +874,6 @@ export function CbtEngine({
     setIsGrading(true);
 
     try {
-      // Step A: Prepare any remaining unsolved questions in small fast chunks
-      // so submit never hits long single-request timeouts on laggy connections.
       const remainingUnsolved = questionsRef.current
         .filter((q) => !solvedNumbersRef.current.has(q.number))
         .map((q) => q.number);
@@ -845,11 +942,10 @@ export function CbtEngine({
         }
       }
 
-      // Step B: Grade answers (now super fast because solutions are already cached!)
       setGradingStatus(
         mode === 'exam'
           ? 'Mengoreksi jawaban & menyimpan skor akhir...'
-          : 'Mengoreksi jawaban & menyiapkan review pembahasan...'
+          : 'Mengoreksi jawaban & menyimpan riwayat latihan...'
       );
 
       const gradeRes = await fetchJsonWithRetry<GradeResponse>(
@@ -858,6 +954,7 @@ export function CbtEngine({
           tryoutId: tryout.id,
           userAnswers: userAnswersRef.current,
           mode,
+          durationSeconds: computedDurationSeconds,
         },
         {
           timeoutMs: 40_000,
@@ -891,17 +988,20 @@ export function CbtEngine({
       setDraftRestoredNotice(false);
       setIsExamExpiredOnLoad(false);
       setReviewFilter('all');
+      setCompletedDurationSeconds(
+        typeof gradeData.durationSeconds === 'number'
+          ? gradeData.durationSeconds
+          : computedDurationSeconds
+      );
       setExamResult(gradeData);
 
-      if (mode === 'exam') {
-        router.refresh();
-      }
+      router.refresh();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       isSubmittingRef.current = false;
       setIsGrading(false);
     }
-  }, [draftStorageKey, mode, router, tryout.id]);
+  }, [draftStorageKey, mode, router, safeDuration, tryout.id]);
 
   useEffect(() => {
     submitSessionRef.current = handleSubmitSession;
@@ -968,9 +1068,11 @@ export function CbtEngine({
   };
 
   const handleRetakeSession = () => {
+    const now = Date.now();
     isSubmittingRef.current = false;
     clearDraftFromStorage(draftStorageKey);
     setExamResult(null);
+    setCompletedDurationSeconds(null);
     setGradeError(null);
     setDraftRestoredNotice(false);
     setReviewFilter('all');
@@ -981,8 +1083,10 @@ export function CbtEngine({
     setSolveErrors({});
     setCurrentQIndex(0);
     setIsExamExpiredOnLoad(false);
+    sessionStartedAtRef.current = now;
+    setSessionStartedAt(now);
     if (mode === 'exam') {
-      setExamExpiresAt(Date.now() + safeDuration * 60 * 1000);
+      setExamExpiresAt(now + safeDuration * 60 * 1000);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1002,20 +1106,22 @@ export function CbtEngine({
   const answeredCount = questions.filter((q) =>
     isQuestionAnswered(userAnswers[q.number])
   ).length;
-  const flaggedCount = questions.filter((q) => flaggedQuestions[q.number]).length;
+  const flaggedCount = questions.filter(
+    (q) => flaggedQuestions[q.number]
+  ).length;
   const currentQ = questions[currentQIndex];
 
   if (questions.length === 0) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-8 max-w-md w-full text-center space-y-4">
-          <h1 className="text-base font-semibold text-slate-900">
+      <div className="min-h-screen bg-[var(--jk-paper)] flex items-center justify-center p-6">
+        <div className="jk-card p-8 max-w-md w-full text-center space-y-4">
+          <h1 className="jk-display text-[22px] text-[var(--jk-ink)]">
             Paket tryout ini belum memiliki soal
           </h1>
           <button
             type="button"
             onClick={handleBackToDashboard}
-            className="px-4 py-2 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl transition cursor-pointer"
+            className="jk-btn jk-btn-primary jk-btn-sm"
           >
             Kembali ke Dashboard
           </button>
@@ -1028,13 +1134,10 @@ export function CbtEngine({
     questions.map((q) => [q.number, q])
   );
 
-  // Derived result metrics (for both exam & practice modes)
   const correctCount = examResult?.correctCount ?? 0;
   const totalGradedItems = examResult?.totalQuestions ?? 0;
   const wrongCount = Math.max(0, totalGradedItems - correctCount);
   const correctPercentage = examResult?.scorePercentage ?? 0;
-  const wrongPercentage =
-    totalGradedItems > 0 ? Math.max(0, 100 - correctPercentage) : 0;
 
   const correctQuestionCardsCount = examResult
     ? examResult.gradedDetails.filter((d) => d.isCorrect).length
@@ -1052,67 +1155,71 @@ export function CbtEngine({
     : [];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex flex-col">
-      {/* Top CBT Header */}
-      <header className="bg-white border-b border-slate-200/70 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-20">
+    <div className="min-h-screen bg-[var(--jk-paper)] text-[var(--jk-ink)] flex flex-col">
+      {/* Focused CBT Header */}
+      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--jk-surface)]/95 backdrop-blur border-b border-[var(--jk-line)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleBackToDashboard}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition shrink-0 cursor-pointer"
+            className="jk-icon-btn shrink-0"
             title="Kembali ke Dashboard"
             aria-label="Kembali ke Dashboard"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-sm font-semibold text-slate-900 truncate">
+          <div className="min-w-0">
+            <h1 className="text-[14.5px] font-semibold text-[var(--jk-ink)] truncate">
               {tryout.title}
             </h1>
-            <span
-              className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
-                mode === 'exam'
-                  ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                  : 'bg-blue-50 text-[#1D63FF] border border-blue-200/70'
-              }`}
-            >
-              {mode === 'exam' ? 'Mode Ujian' : 'Mode Latihan'}
-            </span>
+            <div className="flex items-center gap-2 text-[12px] text-[var(--jk-muted)]">
+              <span>{mode === 'exam' ? 'Mode Ujian' : 'Mode Latihan'}</span>
+              <span>·</span>
+              <span>
+                {answeredCount}/{questions.length} terjawab
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          {mode === 'exam' && !examResult && (
-            <ExamCountdownTimer
-              expiresAt={examExpiresAt}
-              fallbackSeconds={safeDuration * 60}
-              paused={isGrading || isExiting || questions.length === 0}
-              skipInitialExpire={isExamExpiredOnLoad}
-              onExpire={handleTriggerExpire}
-            />
-          )}
+          {!examResult &&
+            (mode === 'exam' ? (
+              <ExamCountdownTimer
+                expiresAt={examExpiresAt}
+                fallbackSeconds={safeDuration * 60}
+                paused={isGrading || isExiting || questions.length === 0}
+                skipInitialExpire={isExamExpiredOnLoad}
+                onExpire={handleTriggerExpire}
+              />
+            ) : (
+              <PracticeElapsedTimer
+                startedAt={sessionStartedAt}
+                paused={isGrading || isExiting || questions.length === 0}
+              />
+            ))}
 
           {!examResult ? (
             <button
               type="button"
               onClick={() => setShowConfirmFinish(true)}
               disabled={isGrading}
-              className="px-4 py-1.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-50 cursor-pointer"
+              className="jk-btn jk-btn-primary jk-btn-sm"
             >
               {isGrading
                 ? 'Mengoreksi...'
                 : mode === 'exam'
-                  ? 'Selesai Ujian'
-                  : 'Selesai Latihan'}
+                  ? 'Kumpulkan'
+                  : 'Selesai'}
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={handleBackToDashboard}
-              className="px-4 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition cursor-pointer"
+            <Link
+              href="/dashboard/history"
+              className="jk-btn jk-btn-soft jk-btn-sm"
             >
-              {isOwner ? 'Kembali ke My Tryout' : 'Kembali ke Shared Tryout'}
-            </button>
+              <History className="w-3.5 h-3.5" />
+              <span>Riwayat</span>
+            </Link>
           )}
         </div>
       </header>
@@ -1120,164 +1227,138 @@ export function CbtEngine({
       {/* Grading Loading State */}
       {isGrading && (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-          <Loader2 className="w-9 h-9 text-[#1D63FF] animate-spin mb-3" />
-          <p className="text-sm font-semibold text-slate-800">{gradingStatus}</p>
-          <p className="text-xs text-slate-400 mt-1">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--jk-brand-soft)] text-[var(--jk-brand)] flex items-center justify-center mb-4">
+            <Loader2 className="w-6 h-6 animate-spin" />
+          </div>
+          <p className="text-[15px] font-semibold text-[var(--jk-ink)]">
+            {gradingStatus}
+          </p>
+          <p className="text-[13px] text-[var(--jk-muted)] mt-1">
             Jawabanmu sudah tersimpan aman. Mohon tunggu sebentar...
           </p>
         </div>
       )}
 
-      {/* Unified Result & Answer Review Screen (Both Mode Ujian & Mode Latihan) */}
+      {/* Unified Result & Answer Review Screen */}
       {!isGrading && examResult && (
-        <main className="max-w-3xl w-full mx-auto p-4 sm:p-6 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6 space-y-5">
+        <main className="max-w-3xl w-full mx-auto px-4 sm:px-6 py-7 space-y-6 jk-fade-in">
+          <div className="jk-card p-6 sm:p-7 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
+              <div className="space-y-1.5">
                 <span
-                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                    mode === 'exam'
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200/70'
-                      : 'text-[#1D63FF] bg-blue-50 border-blue-200/70'
+                  className={`jk-chip ${
+                    mode === 'exam' ? 'jk-chip-brand' : 'jk-chip-green'
                   }`}
                 >
-                  {mode === 'exam'
-                    ? 'Tersimpan ke Riwayat Nilai'
-                    : 'Hasil Mode Latihan'}
+                  Tersimpan ke Riwayat ({mode === 'exam' ? 'Ujian' : 'Latihan'})
                 </span>
-                <h2 className="text-xl font-bold text-slate-900 mt-2">
+                <h2 className="jk-display text-[26px] leading-snug text-[var(--jk-ink)]">
                   {tryout.title}
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Kamu menjawab benar{' '}
-                  <strong className="text-emerald-700">{correctCount}</strong>{' '}
-                  dan salah{' '}
-                  <strong className="text-red-600">{wrongCount}</strong> dari{' '}
-                  <strong className="text-slate-800">{totalGradedItems}</strong>{' '}
+                <p className="text-[13.5px] text-[var(--jk-muted)]">
+                  Benar{' '}
+                  <strong className="text-[var(--jk-green)]">
+                    {correctCount}
+                  </strong>{' '}
+                  dan salah/kosong{' '}
+                  <strong className="text-[var(--jk-red)]">{wrongCount}</strong>{' '}
+                  dari{' '}
+                  <strong className="text-[var(--jk-ink)]">
+                    {totalGradedItems}
+                  </strong>{' '}
                   soal.
                 </p>
               </div>
 
-              <div className="text-center bg-blue-50/80 border border-blue-100 px-6 py-4 rounded-2xl shrink-0">
-                <div className="text-3xl font-bold text-[#1D63FF]">
-                  {correctPercentage}%
+              <div className="flex items-stretch gap-2.5 shrink-0">
+                <div className="px-5 py-3.5 rounded-2xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] text-center">
+                  <div className="jk-display text-[36px] leading-none text-[var(--jk-ink)]">
+                    {correctPercentage}%
+                  </div>
+                  <div className="text-[11.5px] text-[var(--jk-muted)] mt-1">
+                    Benar
+                  </div>
                 </div>
-                <div className="text-[11px] font-medium text-slate-500 mt-0.5">
-                  Skor Akhir
-                </div>
+
+                {completedDurationSeconds !== null && (
+                  <div className="px-4 py-3.5 rounded-2xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] text-center flex flex-col justify-center">
+                    <div className="jk-mono text-[17px] font-bold text-[var(--jk-ink)]">
+                      {formatDurationId(completedDurationSeconds)}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--jk-muted)] mt-1">
+                      Waktu terpakai
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Correct vs Wrong Percentage Breakdown */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <div className="w-full h-2.5 rounded-full bg-red-100 overflow-hidden flex">
-                <div
-                  className="bg-emerald-500 h-full transition-all duration-500"
-                  style={{ width: `${correctPercentage}%` }}
-                  aria-label={`Benar ${correctPercentage}%`}
-                />
-                <div
-                  className="bg-red-400 h-full transition-all duration-500"
-                  style={{ width: `${wrongPercentage}%` }}
-                  aria-label={`Salah ${wrongPercentage}%`}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Benar</span>
-                  </div>
-                  <div className="text-xs font-bold text-emerald-700">
-                    {correctPercentage}%{' '}
-                    <span className="font-medium text-emerald-600">
-                      ({correctCount}/{totalGradedItems})
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-red-50/70 border border-red-200/70">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-red-700">
-                    <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-                    <span>Salah / Kosong</span>
-                  </div>
-                  <div className="text-xs font-bold text-red-600">
-                    {wrongPercentage}%{' '}
-                    <span className="font-medium text-red-500">
-                      ({wrongCount}/{totalGradedItems})
-                    </span>
-                  </div>
-                </div>
-              </div>
+            <div className="h-2.5 rounded-full bg-[var(--jk-red-soft)] overflow-hidden flex">
+              <div
+                className="bg-[var(--jk-green)] h-full transition-all duration-500"
+                style={{ width: `${correctPercentage}%` }}
+                aria-label={`Benar ${correctPercentage}%`}
+              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleRetakeSession}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                className="jk-btn jk-btn-outline jk-btn-sm"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>
                   {mode === 'exam' ? 'Ulangi Ujian' : 'Ulangi Latihan'}
                 </span>
               </button>
+              <Link
+                href="/dashboard/history"
+                className="jk-btn jk-btn-soft jk-btn-sm"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Lihat di Riwayat</span>
+              </Link>
               <button
                 type="button"
                 onClick={handleBackToDashboard}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#1D63FF] hover:bg-blue-700 text-white transition cursor-pointer"
+                className="jk-btn jk-btn-primary jk-btn-sm"
               >
-                <span>Kembali ke Dashboard</span>
+                Kembali ke Dashboard
               </button>
             </div>
           </div>
 
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-[15px] font-semibold text-[var(--jk-ink)]">
                 Tinjauan Jawaban &amp; Pembahasan
               </h3>
 
-              <div className="inline-flex items-center gap-1 bg-white border border-slate-200/80 p-1 rounded-xl text-xs">
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter('all')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-                    reviewFilter === 'all'
-                      ? 'bg-[#1D63FF] text-white'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  Semua ({examResult.gradedDetails.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter('correct')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-                    reviewFilter === 'correct'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  Benar ({correctQuestionCardsCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter('wrong')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-                    reviewFilter === 'wrong'
-                      ? 'bg-red-600 text-white'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  Salah ({wrongQuestionCardsCount})
-                </button>
-              </div>
+              <Segmented
+                size="sm"
+                value={reviewFilter}
+                onChange={setReviewFilter}
+                options={[
+                  {
+                    value: 'all',
+                    label: `Semua (${examResult.gradedDetails.length})`,
+                  },
+                  {
+                    value: 'correct',
+                    label: `Benar (${correctQuestionCardsCount})`,
+                  },
+                  {
+                    value: 'wrong',
+                    label: `Salah (${wrongQuestionCardsCount})`,
+                  },
+                ]}
+                ariaLabel="Filter pembahasan"
+              />
             </div>
 
             {filteredGradedDetails.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/70 p-6 text-center text-xs text-slate-500">
+              <div className="jk-card p-6 text-center text-[13px] text-[var(--jk-muted)]">
                 Tidak ada soal pada filter ini.
               </div>
             ) : (
@@ -1298,102 +1379,103 @@ export function CbtEngine({
                 return (
                   <div
                     key={question.number}
-                    className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5"
+                    className="jk-card p-5 sm:p-6 space-y-3"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg">
-                          Soal {question.number}
+                        <span className="jk-mono text-[12px] font-semibold px-2.5 py-0.5 rounded-lg bg-[var(--jk-sunken)] text-[var(--jk-ink)]">
+                          No. {question.number}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[12px] text-[var(--jk-muted)]">
                           {getQuestionTypeBadge(question.type)}
                         </span>
                       </div>
+
                       {hasSubDetails ? (
                         <span
-                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                          className={`jk-chip ${
                             subCorrectCount === subTotalCount
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                              ? 'jk-chip-green'
                               : subCorrectCount > 0
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
-                                : 'bg-red-50 text-red-600 border border-red-200/70'
+                                ? 'jk-chip-marker'
+                                : 'jk-chip-red'
                           }`}
                         >
                           {subCorrectCount}/{subTotalCount} Subsoal Benar
                         </span>
+                      ) : detail.isCorrect ? (
+                        <span className="jk-chip jk-chip-green">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Benar</span>
+                        </span>
                       ) : (
-                        <span
-                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                            detail.isCorrect
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                              : 'bg-red-50 text-red-600 border border-red-200/70'
-                          }`}
-                        >
-                          {detail.isCorrect ? 'Benar' : 'Kurang Tepat'}
+                        <span className="jk-chip jk-chip-red">
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Kurang tepat</span>
                         </span>
                       )}
                     </div>
 
-                    <div className="text-sm text-slate-800 leading-relaxed mb-3 whitespace-pre-line">
+                    <div className="text-[14.5px] text-[var(--jk-ink)] leading-relaxed whitespace-pre-line">
                       <LatexText text={question.question_text} />
                     </div>
 
                     {question.image_url &&
                       !hasEmbeddedTable(question.question_text) && (
-                        <div className="mb-3">
+                        <div>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={question.image_url}
                             alt={`Ilustrasi Soal ${question.number}`}
-                            className="max-h-72 w-auto max-w-full rounded-xl border border-slate-200/80 bg-white p-2 object-contain"
+                            className="max-h-72 w-auto max-w-full rounded-xl border border-[var(--jk-line)] bg-white p-2 object-contain"
                           />
                         </div>
                       )}
 
                     {hasSubDetails ? (
-                      <div className="space-y-2 mb-3">
+                      <div className="space-y-2">
                         {detail.subDetails!.map((sub) => (
                           <div
                             key={sub.label}
-                            className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/60"
+                            className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] bg-[var(--jk-sunken)] px-3.5 py-2.5 rounded-xl border border-[var(--jk-line)]"
                           >
                             <div className="flex items-baseline gap-2 min-w-0">
-                              <span className="font-bold uppercase text-[#1D63FF] shrink-0">
+                              <span className="jk-mono font-bold uppercase text-[var(--jk-brand)] shrink-0">
                                 {sub.label}.
                               </span>
-                              <span className="text-slate-500 shrink-0">
+                              <span className="text-[var(--jk-muted)] shrink-0">
                                 Jawabanmu:
                               </span>
-                              <span className="font-semibold text-slate-900 break-words">
+                              <span className="font-semibold text-[var(--jk-ink)] break-words">
                                 {sub.userAnswer ? (
                                   <LatexText text={sub.userAnswer} />
                                 ) : (
-                                  'Tidak dijawab'
+                                  'Kosong'
                                 )}
                               </span>
                             </div>
                             <span
-                              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                                sub.isCorrect
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                                  : 'bg-red-50 text-red-600 border border-red-200/70'
+                              className={`jk-chip !h-5 !text-[11px] ${
+                                sub.isCorrect ? 'jk-chip-green' : 'jk-chip-red'
                               }`}
                             >
-                              {sub.isCorrect ? 'Benar' : 'Kurang Tepat'}
+                              {sub.isCorrect ? 'Benar' : 'Kurang tepat'}
                             </span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/60 inline-block">
-                        <span className="text-slate-500">Jawabanmu: </span>
-                        <span className="font-semibold text-slate-900">
+                      <div className="text-[13px] bg-[var(--jk-sunken)] px-3.5 py-2 rounded-xl border border-[var(--jk-line)] inline-block">
+                        <span className="text-[var(--jk-muted)]">
+                          Jawabanmu:{' '}
+                        </span>
+                        <strong className="text-[var(--jk-ink)]">
                           {userAnsDisplay ? (
                             <LatexText text={userAnsDisplay} />
                           ) : (
                             'Tidak dijawab'
                           )}
-                        </span>
+                        </strong>
                       </div>
                     )}
 
@@ -1408,21 +1490,20 @@ export function CbtEngine({
 
       {/* Active CBT Session */}
       {!isGrading && !examResult && currentQ && (
-        <main className="max-w-5xl w-full mx-auto p-4 sm:p-6 flex-1 space-y-4">
+        <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 space-y-4">
           {isExamExpiredOnLoad && mode === 'exam' && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-[var(--jk-marker-soft)] border border-[var(--jk-marker-edge)]/40 text-[#7c5c00] text-[13px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2">
-                <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <Clock className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Waktu ujian telah habis, tetapi seluruh jawabanmu masih
-                  tersimpan. Klik tombol di samping untuk mengumpulkan dan
-                  melihat hasil.
+                  tersimpan. Klik tombol di samping untuk mengumpulkan.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => void handleSubmitSession()}
-                className="px-3 py-1.5 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition shrink-0 cursor-pointer"
+                className="jk-btn jk-btn-primary jk-btn-sm shrink-0"
               >
                 Kumpulkan Sekarang
               </button>
@@ -1430,18 +1511,17 @@ export function CbtEngine({
           )}
 
           {draftRestoredNotice && !gradeError && (
-            <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200/70 text-[#1D63FF] text-xs flex items-center justify-between gap-3">
+            <div className="p-3 rounded-2xl bg-[var(--jk-brand-soft)] border border-[var(--jk-brand-border)] text-[var(--jk-brand-ink)] text-[12.5px] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <CloudCheck className="w-4 h-4 shrink-0" />
                 <span>
-                  Jawaban sebelumnya otomatis dipulihkan. Progresmu tersimpan
-                  aman meski halaman di-refresh atau pindah tab.
+                  Jawaban sebelumnya otomatis dipulihkan dan tersimpan aman.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setDraftRestoredNotice(false)}
-                className="text-[11px] font-semibold text-blue-700 hover:underline shrink-0 cursor-pointer"
+                className="text-[12px] font-semibold hover:underline shrink-0 cursor-pointer"
               >
                 Tutup
               </button>
@@ -1449,7 +1529,7 @@ export function CbtEngine({
           )}
 
           {gradeError && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/30 text-[var(--jk-red)] text-[13px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{gradeError}</span>
@@ -1457,7 +1537,7 @@ export function CbtEngine({
               <button
                 type="button"
                 onClick={() => void handleSubmitSession()}
-                className="px-3 py-1.5 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition shrink-0 cursor-pointer"
+                className="jk-btn jk-btn-danger jk-btn-sm shrink-0"
               >
                 Coba Kirim Ulang
               </button>
@@ -1465,14 +1545,14 @@ export function CbtEngine({
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Main Left Question Panel */}
-            <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold bg-blue-50 text-[#1D63FF] px-3 py-1 rounded-lg">
-                    Soal No. {currentQ.number}
+            {/* Main Question Panel */}
+            <section className="lg:col-span-8 jk-card p-6 sm:p-8 space-y-6">
+              <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--jk-line)]">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="jk-mono text-[13px] font-bold px-3 py-1 rounded-lg bg-[var(--jk-brand-soft)] text-[var(--jk-brand-ink)]">
+                    Soal {String(currentQ.number).padStart(2, '0')}
                   </span>
-                  <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                  <span className="text-[13px] text-[var(--jk-muted)]">
                     {getQuestionTypeBadge(currentQ.type)}
                   </span>
                 </div>
@@ -1485,10 +1565,10 @@ export function CbtEngine({
                       [currentQ.number]: !prev[currentQ.number],
                     }))
                   }
-                  className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-[12.5px] font-semibold border transition cursor-pointer ${
                     flaggedQuestions[currentQ.number]
-                      ? 'bg-amber-50 text-amber-700 border-amber-300'
-                      : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[var(--jk-marker)] border-[var(--jk-marker-edge)] text-[var(--jk-ink)]'
+                      : 'bg-[var(--jk-surface)] border-[var(--jk-line)] text-[var(--jk-muted)] hover:text-[var(--jk-ink)]'
                   }`}
                 >
                   <Flag className="w-3.5 h-3.5" />
@@ -1497,21 +1577,22 @@ export function CbtEngine({
               </div>
 
               {/* Question Text */}
-              <div className="text-sm sm:text-[15px] text-slate-800 leading-relaxed mb-5 whitespace-pre-line">
+              <div className="text-[15.5px] sm:text-[16px] text-[var(--jk-ink)] leading-[1.75] whitespace-pre-line">
                 <LatexText text={currentQ.question_text} />
               </div>
 
-              {/* Question Diagram / Image (hidden when question already renders a table) */}
-              {currentQ.image_url && !hasEmbeddedTable(currentQ.question_text) && (
-                <div className="mb-6">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={currentQ.image_url}
-                    alt={`Gambar Soal ${currentQ.number}`}
-                    className="max-h-80 w-auto max-w-full rounded-xl border border-slate-200/80 bg-white p-2 object-contain"
-                  />
-                </div>
-              )}
+              {/* Question Diagram / Image */}
+              {currentQ.image_url &&
+                !hasEmbeddedTable(currentQ.question_text) && (
+                  <div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentQ.image_url}
+                      alt={`Gambar Soal ${currentQ.number}`}
+                      className="max-h-80 w-auto max-w-full rounded-xl border border-[var(--jk-line)] bg-white p-2 object-contain"
+                    />
+                  </div>
+                )}
 
               {/* Type 1: Single Choice */}
               {currentQ.type === 'single_choice' && currentQ.options && (
@@ -1527,22 +1608,19 @@ export function CbtEngine({
                         key={key}
                         type="button"
                         onClick={() => handleAnswerChange(currentQ, key)}
-                        className={`w-full text-left p-3.5 rounded-xl border text-sm flex items-start gap-3 transition cursor-pointer ${
+                        className={`w-full text-left px-4 py-3.5 rounded-2xl border flex items-start gap-3.5 transition cursor-pointer ${
                           isSelected
-                            ? 'border-[#1D63FF] bg-blue-50/50 text-slate-900 font-medium'
-                            : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70 text-slate-700'
+                            ? 'border-[var(--jk-brand-border)] bg-[var(--jk-brand-soft)]/60 shadow-[var(--jk-shadow-sm)]'
+                            : 'border-[var(--jk-line)] hover:border-[var(--jk-line-strong)] bg-[var(--jk-surface)]'
                         }`}
                       >
                         <span
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                            isSelected
-                              ? 'bg-[#1D63FF] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
+                          className="jk-bubble mt-0.5"
+                          data-state={isSelected ? 'filled' : undefined}
                         >
                           {key}
                         </span>
-                        <div className="pt-0.5 leading-relaxed space-y-2 min-w-0 flex-1">
+                        <div className="pt-1 leading-relaxed space-y-2 min-w-0 flex-1 text-[14.5px] text-[var(--jk-ink)]">
                           {label && (
                             <div>
                               <LatexText text={label} />
@@ -1553,7 +1631,7 @@ export function CbtEngine({
                             <img
                               src={optionImageUrl}
                               alt={`Gambar Pilihan ${key}`}
-                              className="max-h-48 w-auto max-w-full rounded-lg border border-slate-200/80 bg-white p-1.5 object-contain"
+                              className="max-h-48 w-auto max-w-full rounded-lg border border-[var(--jk-line)] bg-white p-1.5 object-contain"
                             />
                           )}
                         </div>
@@ -1566,8 +1644,8 @@ export function CbtEngine({
               {/* Type 2: Multiple Choice */}
               {currentQ.type === 'multiple_choice' && currentQ.options && (
                 <div className="space-y-2.5">
-                  <p className="text-xs text-slate-400 mb-2">
-                    *Kamu dapat memilih lebih dari satu jawaban yang benar
+                  <p className="text-[12.5px] text-[var(--jk-muted)]">
+                    Pilih semua jawaban yang benar
                   </p>
                   {OPTION_KEYS.map((key) => {
                     const label = currentQ.options?.[key];
@@ -1584,23 +1662,20 @@ export function CbtEngine({
                         key={key}
                         type="button"
                         onClick={() => handleAnswerChange(currentQ, key)}
-                        className={`w-full text-left p-3.5 rounded-xl border text-sm flex items-start gap-3 transition cursor-pointer ${
+                        className={`w-full text-left px-4 py-3.5 rounded-2xl border flex items-start gap-3.5 transition cursor-pointer ${
                           isChecked
-                            ? 'border-[#1D63FF] bg-blue-50/50 text-slate-900 font-medium'
-                            : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70 text-slate-700'
+                            ? 'border-[var(--jk-brand-border)] bg-[var(--jk-brand-soft)]/60 shadow-[var(--jk-shadow-sm)]'
+                            : 'border-[var(--jk-line)] hover:border-[var(--jk-line-strong)] bg-[var(--jk-surface)]'
                         }`}
                       >
-                        <div className="pt-0.5 text-[#1D63FF] shrink-0">
-                          {isChecked ? (
-                            <CheckSquare className="w-4 h-4" />
-                          ) : (
-                            <Square className="w-4 h-4 text-slate-400" />
-                          )}
-                        </div>
-                        <span className="font-semibold text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded shrink-0">
-                          {key}
+                        <span
+                          className="jk-bubble mt-0.5"
+                          data-shape="square"
+                          data-state={isChecked ? 'filled' : undefined}
+                        >
+                          {isChecked ? <Check className="w-4 h-4" /> : key}
                         </span>
-                        <div className="pt-0.5 leading-relaxed space-y-2 min-w-0 flex-1">
+                        <div className="pt-1 leading-relaxed space-y-2 min-w-0 flex-1 text-[14.5px] text-[var(--jk-ink)]">
                           {label && (
                             <div>
                               <LatexText text={label} />
@@ -1611,7 +1686,7 @@ export function CbtEngine({
                             <img
                               src={optionImageUrl}
                               alt={`Gambar Pilihan ${key}`}
-                              className="max-h-48 w-auto max-w-full rounded-lg border border-slate-200/80 bg-white p-1.5 object-contain"
+                              className="max-h-48 w-auto max-w-full rounded-lg border border-[var(--jk-line)] bg-white p-1.5 object-contain"
                             />
                           )}
                         </div>
@@ -1621,11 +1696,11 @@ export function CbtEngine({
                 </div>
               )}
 
-              {/* Type 3: Short Answer (with optional multi-part sub-questions a, b, c...) */}
+              {/* Type 3: Short Answer */}
               {currentQ.type === 'short_answer' &&
                 (Array.isArray(currentQ.sub_questions) &&
                 currentQ.sub_questions.length > 0 ? (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     {currentQ.sub_questions.map((sub) => {
                       const existing = userAnswers[currentQ.number];
                       const subValue =
@@ -1638,13 +1713,13 @@ export function CbtEngine({
                       return (
                         <div
                           key={sub.label}
-                          className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-2.5"
+                          className="rounded-2xl border border-[var(--jk-line)] bg-[var(--jk-sunken)] p-4 space-y-2.5"
                         >
                           <label
                             htmlFor={`sub-answer-${currentQ.number}-${sub.label}`}
-                            className="flex items-start gap-2.5 text-sm text-slate-800 leading-relaxed"
+                            className="flex items-start gap-2.5 text-[14px] text-[var(--jk-ink)] leading-relaxed"
                           >
-                            <span className="w-6 h-6 rounded-lg bg-blue-50 text-[#1D63FF] font-bold text-xs flex items-center justify-center shrink-0 uppercase mt-0.5">
+                            <span className="jk-chip jk-chip-brand jk-mono uppercase shrink-0 mt-0.5">
                               {sub.label}
                             </span>
                             <span className="whitespace-pre-line">
@@ -1663,7 +1738,7 @@ export function CbtEngine({
                                 e.target.value
                               )
                             }
-                            className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100"
+                            className="jk-input"
                           />
                         </div>
                       );
@@ -1673,28 +1748,30 @@ export function CbtEngine({
                   <div>
                     <label
                       htmlFor={`short-answer-${currentQ.number}`}
-                      className="block text-xs font-medium text-slate-500 mb-2"
+                      className="jk-label"
                     >
-                      Ketik jawaban singkatmu di bawah ini:
+                      Jawabanmu
                     </label>
                     <input
                       id={`short-answer-${currentQ.number}`}
                       type="text"
-                      placeholder="Tulis jawaban..."
+                      placeholder="Ketik jawaban singkat..."
                       value={
                         typeof userAnswers[currentQ.number] === 'string'
                           ? (userAnswers[currentQ.number] as string)
                           : ''
                       }
-                      onChange={(e) => handleAnswerChange(currentQ, e.target.value)}
-                      className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100"
+                      onChange={(e) =>
+                        handleAnswerChange(currentQ, e.target.value)
+                      }
+                      className="jk-input"
                     />
                   </div>
                 ))}
 
               {/* Mode Latihan: Toggle Solution */}
               {mode === 'practice' && (
-                <div className="mt-6 pt-4 border-t border-slate-100">
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1707,17 +1784,17 @@ export function CbtEngine({
                         void fetchSolutionForQuestion(currentQ.number);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition cursor-pointer"
+                    className="jk-btn jk-btn-outline jk-btn-sm"
                   >
                     {revealedSolutions[currentQ.number] ? (
                       <>
                         <EyeOff className="w-3.5 h-3.5" />
-                        <span>Sembunyikan Solusi</span>
+                        <span>Sembunyikan Pembahasan</span>
                       </>
                     ) : (
                       <>
-                        <Eye className="w-3.5 h-3.5 text-[#1D63FF]" />
-                        <span>Lihat Solusi</span>
+                        <Eye className="w-3.5 h-3.5 text-[var(--jk-brand)]" />
+                        <span>Lihat Pembahasan</span>
                       </>
                     )}
                   </button>
@@ -1727,19 +1804,21 @@ export function CbtEngine({
                       question={currentQ}
                       isLoading={Boolean(solvingQuestions[currentQ.number])}
                       error={solveErrors[currentQ.number] ?? null}
-                      onRetry={() => void fetchSolutionForQuestion(currentQ.number)}
+                      onRetry={() =>
+                        void fetchSolutionForQuestion(currentQ.number)
+                      }
                     />
                   )}
                 </div>
               )}
 
               {/* Prev / Next Navigation */}
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="pt-5 border-t border-[var(--jk-line)] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={currentQIndex === 0}
                   onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+                  className="jk-btn jk-btn-outline jk-btn-sm"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>Sebelumnya</span>
@@ -1749,11 +1828,9 @@ export function CbtEngine({
                   <button
                     type="button"
                     onClick={() => setShowConfirmFinish(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#1D63FF] hover:bg-blue-700 text-white shadow-sm transition cursor-pointer"
+                    className="jk-btn jk-btn-primary jk-btn-sm"
                   >
-                    <span>
-                      {mode === 'exam' ? 'Selesai Ujian' : 'Selesai Latihan'}
-                    </span>
+                    {mode === 'exam' ? 'Kumpulkan Ujian' : 'Selesai Latihan'}
                   </button>
                 ) : (
                   <button
@@ -1763,48 +1840,45 @@ export function CbtEngine({
                         Math.min(questions.length - 1, i + 1)
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                    className="jk-btn jk-btn-soft jk-btn-sm"
                   >
                     <span>Selanjutnya</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 )}
               </div>
-            </div>
+            </section>
 
-            {/* Right Sidebar: Question Navigator */}
-            <aside className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5 lg:sticky lg:top-20">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                  Navigasi Soal
-                </h3>
-                <span className="text-[11px] font-medium text-slate-500">
-                  {answeredCount}/{questions.length} terjawab
+            {/* Right Sidebar: Tactile LJK Bubble Navigator */}
+            <aside className="lg:col-span-4 jk-card p-5 space-y-4 lg:sticky lg:top-22">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[13.5px] font-semibold text-[var(--jk-ink)]">
+                  Lembar Jawaban
+                </h2>
+                <span className="jk-mono text-[12px] text-[var(--jk-muted)]">
+                  {answeredCount}/{questions.length}
                 </span>
               </div>
 
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-5 gap-2.5 justify-items-center">
                 {questions.map((q, idx) => {
                   const isAnswered = isQuestionAnswered(userAnswers[q.number]);
                   const isFlagged = Boolean(flaggedQuestions[q.number]);
-                  const isCurrent = idx === currentQIndex;
-
-                  let btnStyle =
-                    'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100';
-                  if (isFlagged) {
-                    btnStyle = 'bg-amber-50 text-amber-700 border-amber-300';
-                  } else if (isAnswered) {
-                    btnStyle = 'bg-[#1D63FF] text-white border-[#1D63FF]';
-                  }
+                  const state = isFlagged
+                    ? 'flagged'
+                    : isAnswered
+                      ? 'filled'
+                      : undefined;
 
                   return (
                     <button
                       key={q.number}
                       type="button"
                       onClick={() => setCurrentQIndex(idx)}
-                      className={`h-9 rounded-xl text-xs font-semibold border transition cursor-pointer ${btnStyle} ${
-                        isCurrent ? 'ring-2 ring-blue-300 ring-offset-1' : ''
-                      }`}
+                      className="jk-bubble !w-10 !h-10 cursor-pointer"
+                      data-state={state}
+                      data-current={idx === currentQIndex ? 'true' : undefined}
+                      aria-label={`Soal nomor ${q.number}`}
                     >
                       {q.number}
                     </button>
@@ -1812,75 +1886,73 @@ export function CbtEngine({
                 })}
               </div>
 
-              {/* Status Legend */}
-              <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-[#1D63FF] inline-block" />
+              <div className="pt-3.5 border-t border-[var(--jk-line)] flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-[var(--jk-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--jk-brand)]" />
                   <span>Terjawab</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block" />
-                  <span>Ragu-ragu</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block" />
-                  <span>Belum</span>
-                </div>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--jk-marker)] border border-[var(--jk-marker-edge)]" />
+                  <span>Ragu</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--jk-surface)] border border-[var(--jk-line-strong)]" />
+                  <span>Kosong</span>
+                </span>
               </div>
 
-              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] text-emerald-700">
+              <div className="pt-3 border-t border-[var(--jk-line)] flex items-center gap-1.5 text-[12px] text-[var(--jk-green)]">
                 <CloudCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Jawaban tersimpan otomatis di perangkat ini</span>
+                <span>Jawaban tersimpan otomatis</span>
               </div>
             </aside>
           </div>
         </main>
       )}
 
-      {/* Finish Confirmation Modal (Both Mode Ujian & Mode Latihan) */}
+      {/* Finish Confirmation Modal */}
       {showConfirmFinish && !examResult && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 jk-backdrop"
           onClick={() => setShowConfirmFinish(false)}
         >
           <div
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-xl w-full max-w-sm p-6 space-y-4"
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-sm jk-card p-6 space-y-4 jk-pop-in shadow-[var(--jk-shadow-lg)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                {mode === 'exam'
-                  ? 'Kumpulkan Jawaban Ujian?'
-                  : 'Selesaikan Sesi Latihan?'}
+            <div className="space-y-1">
+              <h2 className="jk-display text-[22px] text-[var(--jk-ink)]">
+                {mode === 'exam' ? 'Kumpulkan ujian?' : 'Selesaikan latihan?'}
               </h2>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                {mode === 'exam'
-                  ? 'Jawabanmu akan langsung dikoreksi dan skor akhir akan disimpan ke riwayat nilai.'
-                  : 'Jawabanmu akan dikoreksi untuk menampilkan persentase benar/salah serta pembahasan lengkap seluruh soal.'}
+              <p className="text-[13px] text-[var(--jk-muted)] leading-relaxed">
+                Jawabanmu akan dikoreksi otomatis, lengkap dengan pembahasan dan
+                tercatat ke Riwayat.
               </p>
             </div>
 
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/70 p-3.5 text-xs space-y-1.5">
+            <div className="rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] p-3.5 text-[13px] space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-slate-500">Soal terjawab</span>
-                <span className="font-semibold text-slate-800">
-                  {answeredCount} / {questions.length}
-                </span>
+                <span className="text-[var(--jk-muted)]">Terjawab</span>
+                <strong className="jk-mono">
+                  {answeredCount}/{questions.length}
+                </strong>
               </div>
               {questions.length - answeredCount > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Belum dijawab</span>
-                  <span className="font-semibold text-red-600">
+                  <span className="text-[var(--jk-muted)]">Belum dijawab</span>
+                  <strong className="jk-mono text-[var(--jk-red)]">
                     {questions.length - answeredCount} soal
-                  </span>
+                  </strong>
                 </div>
               )}
               {flaggedCount > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Ditandai Ragu-ragu</span>
-                  <span className="font-semibold text-amber-600">
+                  <span className="text-[var(--jk-muted)]">Ragu-ragu</span>
+                  <strong className="jk-mono text-[#947100]">
                     {flaggedCount} soal
-                  </span>
+                  </strong>
                 </div>
               )}
             </div>
@@ -1889,16 +1961,16 @@ export function CbtEngine({
               <button
                 type="button"
                 onClick={() => setShowConfirmFinish(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                className="jk-btn jk-btn-ghost jk-btn-sm"
               >
-                Periksa Lagi
+                Periksa lagi
               </button>
               <button
                 type="button"
                 onClick={() => void handleSubmitSession()}
-                className="px-4 py-2 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition cursor-pointer"
+                className="jk-btn jk-btn-primary jk-btn-sm"
               >
-                {mode === 'exam' ? 'Ya, Kumpulkan' : 'Ya, Selesai & Koreksi'}
+                {mode === 'exam' ? 'Ya, Kumpulkan' : 'Ya, Selesai'}
               </button>
             </div>
           </div>

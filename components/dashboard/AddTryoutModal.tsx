@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   FileText,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { PendingImageCrop, Tryout } from '@/types/examify';
 import { cropPendingImagesFromFile } from '@/lib/client/crop-question-images';
+import { Segmented } from '@/components/ui/Primitives';
 import { useDashboard } from './DashboardContext';
 
 interface AddTryoutModalProps {
@@ -73,6 +75,7 @@ export function AddTryoutModal({
 }: AddTryoutModalProps) {
   const { credits, openTopUpModal, showToast } = useDashboard();
 
+  const [activeTab, setActiveTab] = useState<'file' | 'text'>('file');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [rawQuestionText, setRawQuestionText] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -90,6 +93,7 @@ export function AddTryoutModal({
 
   useEffect(() => {
     if (!isOpen) {
+      setActiveTab('file');
       setUploadedFile(null);
       setRawQuestionText('');
       setErrorMessage(null);
@@ -99,6 +103,15 @@ export function AddTryoutModal({
       setProgressMeta(null);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || isGenerating) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, isGenerating, onClose]);
 
   if (!isOpen) return null;
 
@@ -174,7 +187,8 @@ export function AddTryoutModal({
 
         if (urlRes.status === 402) {
           showToast(
-            urlData?.error || 'Kuota kamu habis. Silakan beli kuota terlebih dahulu.',
+            urlData?.error ||
+              'Kuota kamu habis. Silakan beli kuota terlebih dahulu.',
             'error'
           );
           onClose();
@@ -184,7 +198,8 @@ export function AddTryoutModal({
 
         if (!urlRes.ok || !urlData?.signedUrl || !urlData?.path) {
           const msg =
-            urlData?.error || 'Gagal menyiapkan unggahan file. Silakan coba lagi.';
+            urlData?.error ||
+            'Gagal menyiapkan unggahan file. Silakan coba lagi.';
           setErrorMessage(msg);
           showToast(msg, 'error');
           return;
@@ -199,7 +214,8 @@ export function AddTryoutModal({
         });
 
         if (!putRes.ok) {
-          const msg = 'Gagal mengunggah file ke penyimpanan. Silakan coba lagi.';
+          const msg =
+            'Gagal mengunggah file ke penyimpanan. Silakan coba lagi.';
           setErrorMessage(msg);
           showToast(msg, 'error');
           return;
@@ -306,7 +322,8 @@ export function AddTryoutModal({
         const data = await res.json().catch(() => null);
         if (res.status === 402) {
           showToast(
-            data?.error || 'Kuota kamu habis. Silakan beli kuota terlebih dahulu.',
+            data?.error ||
+              'Kuota kamu habis. Silakan beli kuota terlebih dahulu.',
             'error'
           );
           onClose();
@@ -315,7 +332,8 @@ export function AddTryoutModal({
         }
         if (!res.ok || !data?.tryout) {
           const msg =
-            data?.error || 'Gagal memproses soal dengan AI. Silakan coba lagi.';
+            data?.error ||
+            'Gagal memproses soal dengan AI. Silakan coba lagi.';
           setErrorMessage(msg);
           showToast(msg, 'error');
           return;
@@ -383,7 +401,8 @@ export function AddTryoutModal({
       );
       onClose();
     } catch {
-      const msg = 'Terjadi kesalahan jaringan. Periksa koneksimu dan coba lagi.';
+      const msg =
+        'Terjadi kesalahan jaringan. Periksa koneksimu dan coba lagi.';
       setErrorMessage(msg);
       showToast(msg, 'error');
     } finally {
@@ -391,31 +410,33 @@ export function AddTryoutModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 jk-backdrop"
       onClick={() => {
         if (!isGenerating) onClose();
       }}
     >
       <div
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-[var(--jk-surface)] rounded-t-2xl sm:rounded-2xl border border-[var(--jk-line)] shadow-[var(--jk-shadow-lg)] p-6 space-y-5 jk-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Buat Tryout Baru dengan AI
+            <h2 className="jk-display text-[24px] leading-tight text-[var(--jk-ink)]">
+              Buat Kuis Baru
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Menggunakan 1 kuota (Sisa kuota kamu: {credits})
+            <p className="text-[13px] text-[var(--jk-muted)] mt-1">
+              Memakai 1 kuota · Sisa kuotamu {credits}
             </p>
           </div>
           {!isGenerating && (
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition"
+              className="jk-icon-btn"
               aria-label="Tutup modal"
             >
               <X className="w-4 h-4" />
@@ -425,154 +446,182 @@ export function AddTryoutModal({
 
         {isGenerating ? (
           <div className="py-10 text-center space-y-4">
-            <Loader2 className="w-9 h-9 text-[#1D63FF] animate-spin mx-auto" />
+            <div className="w-11 h-11 rounded-2xl bg-[var(--jk-brand-soft)] text-[var(--jk-brand)] flex items-center justify-center mx-auto">
+              <Loader2 className="w-5 h-5 animate-spin" />
+            </div>
             <div className="space-y-1">
-              <div className="text-sm font-semibold text-slate-800">
+              <div className="text-[14.5px] font-semibold text-[var(--jk-ink)]">
                 {progressMessage}
               </div>
-              <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                AI sedang memetakan soal ke dalam template CBT JadiKuis. Untuk modul tebal, halaman diproses bertahap agar hasil tetap akurat.
+              <p className="text-[12.5px] text-[var(--jk-muted)] max-w-xs mx-auto">
+                AI sedang menyusun soal dan merapikan rumus LaTeX. Modul tebal
+                diproses bertahap agar tetap akurat.
               </p>
             </div>
-            {progressMeta && progressMeta.total > 1 && (
+            {progressMeta && progressMeta.total > 1 ? (
               <div className="max-w-xs mx-auto pt-1 space-y-1.5">
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-[var(--jk-paper-2)] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#1D63FF] rounded-full transition-all duration-300"
+                    className="h-full bg-[var(--jk-brand)] rounded-full transition-all duration-300"
                     style={{
                       width: `${Math.min(
                         100,
-                        Math.round((progressMeta.current / progressMeta.total) * 100)
+                        Math.round(
+                          (progressMeta.current / progressMeta.total) * 100
+                        )
                       )}%`,
                     }}
                   />
                 </div>
-                <div className="text-[11px] font-medium text-slate-500">
+                <div className="text-[11.5px] font-medium text-[var(--jk-muted)]">
                   Bagian {progressMeta.current} dari {progressMeta.total}
                 </div>
+              </div>
+            ) : (
+              <div className="h-1.5 max-w-xs mx-auto rounded-full bg-[var(--jk-paper-2)] overflow-hidden">
+                <div className="h-full w-2/5 rounded-full bg-[var(--jk-brand)] jk-indeterminate" />
               </div>
             )}
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <Segmented
+                value={activeTab}
+                onChange={(v) => {
+                  setActiveTab(v);
+                  setErrorMessage(null);
+                }}
+                options={[
+                  { value: 'file', label: 'Unggah File' },
+                  { value: 'text', label: 'Tempel Teks' },
+                ]}
+                ariaLabel="Sumber soal"
+              />
+              {uploadedFile && activeTab === 'text' && (
+                <span className="jk-chip jk-chip-brand">
+                  1 file terlampir
+                </span>
+              )}
+              {rawQuestionText.trim() && activeTab === 'file' && (
+                <span className="jk-chip jk-chip-brand">
+                  Teks soal terisi
+                </span>
+              )}
+            </div>
+
             {errorMessage && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 text-[var(--jk-red)] text-[13px] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Unggah Foto Soal, PDF, atau Word DOCX (Maks. 5 MB)
-              </label>
-
-              {uploadedFile ? (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/40 px-4 py-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-blue-100 text-[#1D63FF] flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-800 truncate">
-                        {uploadedFile.name}
+            {activeTab === 'file' ? (
+              <div>
+                {uploadedFile ? (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--jk-brand-border)] bg-[var(--jk-brand-soft)]/50 px-4 py-3.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--jk-surface)] border border-[var(--jk-brand-border)] text-[var(--jk-brand)] flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4" />
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        {formatBytes(uploadedFile.size)}
+                      <div className="min-w-0">
+                        <div className="text-[13.5px] font-semibold text-[var(--jk-ink)] truncate">
+                          {uploadedFile.name}
+                        </div>
+                        <div className="text-[12px] text-[var(--jk-muted)]">
+                          {formatBytes(uploadedFile.size)}
+                        </div>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadedFile(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                      className="jk-icon-btn !w-8 !h-8 hover:!text-[var(--jk-red)] shrink-0"
+                      title="Hapus file"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={handleDrop}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-7 cursor-pointer transition ${
+                      isDragging
+                        ? 'border-[var(--jk-brand)] bg-[var(--jk-brand-soft)]/50'
+                        : 'border-[var(--jk-line-strong)] hover:border-[var(--jk-brand)] bg-[var(--jk-sunken)]/70'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[var(--jk-surface)] border border-[var(--jk-line)] flex items-center justify-center mb-3 text-[var(--jk-ink-2)]">
+                      <Upload className="w-4 h-4" />
+                    </div>
+                    <span className="text-[14px] font-semibold text-[var(--jk-ink)] text-center">
+                      Pilih atau seret file soal ke sini
+                    </span>
+                    <span className="text-[12.5px] text-[var(--jk-muted)] mt-1 text-center">
+                      JPG, PNG, WEBP, PDF, atau DOCX · Maks. 5 MB
+                    </span>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      className="hidden"
+                      onChange={(e) =>
+                        validateAndSelectFile(e.target.files?.[0] ?? null)
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="raw-question-text" className="jk-label !mb-0">
+                    Teks soal
+                  </label>
                   <button
                     type="button"
                     onClick={() => {
-                      setUploadedFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
+                      setErrorMessage(null);
+                      setRawQuestionText(SAMPLE_RAW_EXAM_TEXT);
                     }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-white rounded-lg transition shrink-0"
-                    title="Hapus file"
+                    className="text-[12px] font-semibold jk-link"
                   >
-                    <X className="w-4 h-4" />
+                    Isi contoh soal
                   </button>
                 </div>
-              ) : (
-                <label
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-5 cursor-pointer transition ${
-                    isDragging
-                      ? 'border-[#1D63FF] bg-blue-50/50'
-                      : 'border-slate-200 hover:border-[#1D63FF] bg-[#F8FAFC]/60'
-                  }`}
-                >
-                  <Upload className="w-5 h-5 text-[#1D63FF] mb-1.5" />
-                  <span className="text-xs font-medium text-slate-700 text-center">
-                    Pilih atau seret file gambar (JPG/PNG/WEBP), PDF, atau DOCX
-                  </span>
-                  <span className="text-[11px] text-slate-400 mt-0.5">
-                    Maksimal 5 MB
-                  </span>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    className="hidden"
-                    onChange={(e) =>
-                      validateAndSelectFile(e.target.files?.[0] ?? null)
-                    }
-                  />
-                </label>
-              )}
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="raw-question-text"
-                  className="text-xs font-medium text-slate-700"
-                >
-                  Atau Tempel Teks Soal Langsung
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
+                <textarea
+                  id="raw-question-text"
+                  rows={6}
+                  placeholder="Tempel soal pilihan ganda atau isian singkat di sini..."
+                  value={rawQuestionText}
+                  onChange={(e) => {
                     setErrorMessage(null);
-                    setRawQuestionText(SAMPLE_RAW_EXAM_TEXT);
+                    setRawQuestionText(e.target.value);
                   }}
-                  className="text-[11px] font-medium text-[#1D63FF] hover:underline"
-                >
-                  Isi Contoh Soal Campuran
-                </button>
+                  className="jk-input"
+                />
               </div>
-              <textarea
-                id="raw-question-text"
-                rows={5}
-                placeholder="Tempel teks soal di sini jika tidak mengunggah file..."
-                value={rawQuestionText}
-                onChange={(e) => {
-                  setErrorMessage(null);
-                  setRawQuestionText(e.target.value);
-                }}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 resize-y"
-              />
-            </div>
+            )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                className="jk-btn jk-btn-ghost"
               >
                 Batal
               </button>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
+              <button type="submit" className="jk-btn jk-btn-primary">
+                <Sparkles className="w-4 h-4" />
                 <span>Proses dengan AI</span>
               </button>
             </div>
@@ -581,4 +630,7 @@ export function AddTryoutModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }

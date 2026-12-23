@@ -14,15 +14,15 @@ const SUPPORT_EMAIL =
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col">
-      <header className="bg-white border-b border-slate-200/70">
+    <div className="min-h-screen bg-[var(--jk-paper)] text-[var(--jk-ink-2)] flex flex-col">
+      <header className="bg-[var(--jk-surface)] border-b border-[var(--jk-line)]">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
           <Link href="/" aria-label="JadiKuis Beranda">
             <Logo iconSize={28} textClassName="text-lg" />
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 transition"
+            className="jk-btn jk-btn-ghost jk-btn-sm"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Kembali</span>
@@ -31,12 +31,12 @@ export default function TermsPage() {
       </header>
 
       <main className="max-w-3xl w-full mx-auto px-6 py-10 flex-1">
-        <article className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-slate-600">
-          <div className="border-b border-slate-100 pb-4">
-            <h1 className="text-2xl font-bold text-slate-900">
+        <article className="jk-card p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-[var(--jk-ink-2)]">
+          <div className="border-b border-[var(--jk-line)] pb-4">
+            <h1 className="jk-display text-[28px] text-[var(--jk-ink)]">
               Syarat &amp; Ketentuan Layanan
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-[var(--jk-faint)] mt-1">
               Terakhir diperbarui: Desember 2026
             </p>
           </div>
@@ -132,7 +132,7 @@ export default function TermsPage() {
               hubungi tim dukungan kami di{' '}
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="text-[#1D63FF] font-semibold hover:underline"
+                className="jk-link font-semibold"
               >
                 {SUPPORT_EMAIL}
               </a>

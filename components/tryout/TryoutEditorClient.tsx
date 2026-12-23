@@ -47,7 +47,9 @@ function renumberQuestions(list: Question[]): Question[] {
   return list.map((q, idx) => ({ ...q, number: idx + 1 }));
 }
 
-function getChoiceLetters(value: string | string[] | null | undefined): string[] {
+function getChoiceLetters(
+  value: string | string[] | null | undefined
+): string[] {
   if (!value) return [];
   if (Array.isArray(value)) {
     return value.map((v) => v.trim().toUpperCase()).filter(Boolean);
@@ -94,8 +96,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
           ...q,
           type: 'short_answer',
           options: null,
-          file_answer:
-            typeof q.file_answer === 'string' ? q.file_answer : null,
+          file_answer: typeof q.file_answer === 'string' ? q.file_answer : null,
           ai_answer: typeof q.ai_answer === 'string' ? q.ai_answer : '',
         };
       }
@@ -264,25 +265,25 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex flex-col">
+    <div className="min-h-screen bg-[var(--jk-paper)] text-[var(--jk-ink)] flex flex-col">
       {/* Sticky Header */}
-      <header className="bg-white border-b border-slate-200/70 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-20">
+      <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-[var(--jk-surface)]/95 backdrop-blur border-b border-[var(--jk-line)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/dashboard/my-tryout"
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition shrink-0"
-            title="Kembali ke My Tryout"
-            aria-label="Kembali ke My Tryout"
+            className="jk-icon-btn shrink-0"
+            title="Kembali ke My Kuis"
+            aria-label="Kembali ke My Kuis"
           >
             <ChevronLeft className="w-5 h-5" />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-slate-900 truncate">
+            <h1 className="text-[14.5px] font-semibold text-[var(--jk-ink)] truncate">
               Edit Soal &amp; Kunci Jawaban
             </h1>
-            <p className="text-[11px] text-slate-400">
-              {questions.length} Soal • Kode Share {tryout.share_code}
-              {hasChanges ? ' • Belum disimpan' : ''}
+            <p className="text-[12px] text-[var(--jk-muted)]">
+              {questions.length} soal · Kode {tryout.share_code}
+              {hasChanges ? ' · Belum disimpan' : ''}
             </p>
           </div>
         </div>
@@ -290,48 +291,45 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href={`/tryout/${tryout.id}/practice`}
-            className="hidden sm:inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+            className="hidden sm:inline-flex jk-btn jk-btn-outline jk-btn-sm"
           >
-            Pratinjau Latihan
+            Pratinjau
           </Link>
           <button
             type="button"
             onClick={() => void handleSave()}
             disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 cursor-pointer"
+            className="jk-btn jk-btn-primary jk-btn-sm"
           >
             {isSaving ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Save className="w-3.5 h-3.5" />
             )}
-            <span>{isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+            <span>{isSaving ? 'Menyimpan...' : 'Simpan'}</span>
           </button>
         </div>
       </header>
 
-      <main className="max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-5 flex-1">
+      <main className="max-w-3xl w-full mx-auto px-4 sm:px-6 py-7 space-y-5 flex-1">
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs flex items-start gap-2">
+          <div className="p-3.5 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 text-[var(--jk-red)] text-[13px] flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs flex items-start gap-2">
+          <div className="p-3.5 rounded-xl bg-[var(--jk-green-soft)] border border-[var(--jk-green)]/25 text-[var(--jk-green)] text-[13px] flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{successMsg}</span>
           </div>
         )}
 
         {/* Tryout Title Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5">
-          <label
-            htmlFor="editor-tryout-title"
-            className="block text-xs font-semibold text-slate-700 mb-1.5"
-          >
-            Judul Paket Tryout
+        <div className="jk-card p-5 space-y-2">
+          <label htmlFor="editor-tryout-title" className="jk-label">
+            Judul paket tryout
           </label>
           <input
             id="editor-tryout-title"
@@ -342,12 +340,13 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
               markDirty();
               setTitle(e.target.value);
             }}
-            className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100"
+            className="jk-input font-semibold"
           />
-          <p className="text-[11px] text-slate-400 mt-1.5">
-            Gunakan sintaks LaTeX <code>$...$</code> (inline) atau{' '}
-            <code>$$...$$</code> (blok) untuk rumus matematika/sains. Jika{' '}
-            <strong>Kunci Resmi</strong> diisi, sistem koreksi akan memprioritaskannya dibanding Jawaban AI.
+          <p className="text-[12px] text-[var(--jk-muted)]">
+            Gunakan sintaks LaTeX <code className="jk-mono">$...$</code> atau{' '}
+            <code className="jk-mono">$$...$$</code> untuk rumus matematika.
+            Jika <strong>Kunci Resmi</strong> diisi, sistem koreksi akan
+            memprioritaskannya dibanding Jawaban AI.
           </p>
         </div>
 
@@ -361,13 +360,13 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
             return (
               <section
                 key={`q-editor-${idx}`}
-                className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5 space-y-4"
+                className="jk-card p-5 sm:p-6 space-y-4"
               >
                 {/* Card Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold bg-blue-50 text-[#1D63FF] px-2.5 py-1 rounded-lg">
-                      Soal #{idx + 1}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[var(--jk-line)]">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="jk-mono text-[12px] font-bold px-2.5 py-1 rounded-lg bg-[var(--jk-brand-soft)] text-[var(--jk-brand-ink)]">
+                      #{idx + 1}
                     </span>
                     <select
                       value={q.type}
@@ -375,9 +374,11 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                         handleChangeType(idx, e.target.value as QuestionType)
                       }
                       aria-label={`Tipe soal ${idx + 1}`}
-                      className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:border-[#1D63FF]"
+                      className="jk-input !h-8 !w-auto !text-[12.5px] !py-0"
                     >
-                      <option value="single_choice">Pilihan Ganda (1 Jawaban)</option>
+                      <option value="single_choice">
+                        Pilihan Ganda (1 Jawaban)
+                      </option>
                       <option value="multiple_choice">
                         Pilihan Ganda Kompleks (&gt;1 Jawaban)
                       </option>
@@ -389,9 +390,12 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                     <button
                       type="button"
                       onClick={() =>
-                        setPreviewMap((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                        setPreviewMap((prev) => ({
+                          ...prev,
+                          [idx]: !prev[idx],
+                        }))
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                      className="jk-btn jk-btn-outline jk-btn-sm !h-8"
                     >
                       {isPreview ? (
                         <>
@@ -400,7 +404,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                         </>
                       ) : (
                         <>
-                          <Eye className="w-3.5 h-3.5 text-[#1D63FF]" />
+                          <Eye className="w-3.5 h-3.5 text-[var(--jk-brand)]" />
                           <span>Preview LaTeX</span>
                         </>
                       )}
@@ -409,7 +413,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                       type="button"
                       disabled={idx === 0}
                       onClick={() => handleMoveQuestion(idx, -1)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                      className="jk-icon-btn !w-8 !h-8"
                       title="Pindah ke atas"
                       aria-label="Pindah soal ke atas"
                     >
@@ -419,7 +423,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                       type="button"
                       disabled={idx === questions.length - 1}
                       onClick={() => handleMoveQuestion(idx, 1)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                      className="jk-icon-btn !w-8 !h-8"
                       title="Pindah ke bawah"
                       aria-label="Pindah soal ke bawah"
                     >
@@ -428,7 +432,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                     <button
                       type="button"
                       onClick={() => handleDeleteQuestion(idx)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      className="jk-icon-btn !w-8 !h-8 hover:!text-[var(--jk-red)] hover:!bg-[var(--jk-red-soft)]"
                       title="Hapus soal"
                       aria-label="Hapus soal"
                     >
@@ -438,10 +442,8 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                 </div>
 
                 {/* Question Text */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Teks Pertanyaan
-                  </label>
+                <div className="space-y-2">
+                  <label className="jk-label">Teks pertanyaan</label>
                   <textarea
                     rows={3}
                     value={q.question_text}
@@ -452,25 +454,27 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                       }))
                     }
                     placeholder="Tulis teks soal di sini..."
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 resize-y"
+                    className="jk-input"
                   />
                   {isPreview && q.question_text.trim() && (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-sm text-slate-800 whitespace-pre-line">
+                    <div className="p-3.5 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] text-[14px] text-[var(--jk-ink)] whitespace-pre-line">
                       <LatexText text={q.question_text} />
                     </div>
                   )}
                 </div>
 
                 {q.image_url && (
-                  <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={q.image_url}
                       alt={`Gambar Soal ${idx + 1}`}
-                      className="max-h-28 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                      className="max-h-28 rounded-lg border border-[var(--jk-line)] bg-white p-1 object-contain"
                     />
-                    <div className="text-xs text-slate-500 space-y-1">
-                      <p className="font-medium text-slate-700">Gambar terlampir</p>
+                    <div className="text-[12.5px] text-[var(--jk-muted)] space-y-1">
+                      <p className="font-semibold text-[var(--jk-ink)]">
+                        Gambar terlampir
+                      </p>
                       <button
                         type="button"
                         onClick={() =>
@@ -479,7 +483,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                             image_url: null,
                           }))
                         }
-                        className="text-red-600 hover:underline cursor-pointer"
+                        className="text-[var(--jk-red)] hover:underline cursor-pointer"
                       >
                         Hapus lampiran gambar dari soal ini
                       </button>
@@ -489,9 +493,9 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
 
                 {/* Options for single/multiple choice */}
                 {q.type !== 'short_answer' && (
-                  <div className="space-y-2.5">
-                    <div className="text-xs font-semibold text-slate-700">
-                      Pilihan Jawaban (A–D wajib, E opsional)
+                  <div className="space-y-3">
+                    <div className="jk-label !mb-0">
+                      Pilihan jawaban (A–D wajib, E opsional)
                     </div>
                     <div className="grid grid-cols-1 gap-2">
                       {OPTION_KEYS.map((key) => {
@@ -499,7 +503,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                         return (
                           <div key={key} className="space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
+                              <span className="jk-bubble !w-8 !h-8 !text-[11.5px]">
                                 {key}
                               </span>
                               <input
@@ -513,11 +517,11 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                                     ? 'Opsi E (opsional)'
                                     : `Isi pilihan ${key}...`
                                 }
-                                className="flex-1 px-3 py-1.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF]"
+                                className="jk-input !h-9 flex-1"
                               />
                             </div>
                             {isPreview && val.trim() && (
-                              <div className="ml-9 text-xs text-slate-600">
+                              <div className="ml-10 text-[13px] text-[var(--jk-muted)]">
                                 <LatexText text={val} />
                               </div>
                             )}
@@ -527,9 +531,9 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                     </div>
 
                     {/* Choice Answer Key Pickers */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2">
-                        <div className="text-xs font-semibold text-slate-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div className="p-3.5 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] space-y-2">
+                        <div className="text-[12px] font-semibold text-[var(--jk-ink-2)]">
                           Kunci Resmi (Prioritas Koreksi)
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -542,13 +546,14 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                                 key={letter}
                                 type="button"
                                 onClick={() =>
-                                  handleToggleChoiceKey(idx, 'file_answer', letter)
+                                  handleToggleChoiceKey(
+                                    idx,
+                                    'file_answer',
+                                    letter
+                                  )
                                 }
-                                className={`w-8 h-8 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                                  active
-                                    ? 'bg-[#1D63FF] text-white border-[#1D63FF]'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                                }`}
+                                className="jk-bubble !w-8 !h-8 cursor-pointer"
+                                data-state={active ? 'filled' : undefined}
                               >
                                 {letter}
                               </button>
@@ -557,8 +562,8 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200/70 space-y-2">
-                        <div className="text-xs font-semibold text-emerald-800">
+                      <div className="p-3.5 rounded-xl bg-[var(--jk-green-soft)]/50 border border-[var(--jk-green)]/25 space-y-2">
+                        <div className="text-[12px] font-semibold text-[var(--jk-green)]">
                           Jawaban AI
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -571,13 +576,14 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                                 key={letter}
                                 type="button"
                                 onClick={() =>
-                                  handleToggleChoiceKey(idx, 'ai_answer', letter)
+                                  handleToggleChoiceKey(
+                                    idx,
+                                    'ai_answer',
+                                    letter
+                                  )
                                 }
-                                className={`w-8 h-8 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                                  active
-                                    ? 'bg-emerald-600 text-white border-emerald-600'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'
-                                }`}
+                                className="jk-bubble !w-8 !h-8 cursor-pointer"
+                                data-state={active ? 'correct' : undefined}
                               >
                                 {letter}
                               </button>
@@ -591,17 +597,18 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
 
                 {/* Short Answer Keys (single or sub_questions) */}
                 {q.type === 'short_answer' &&
-                  (Array.isArray(q.sub_questions) && q.sub_questions.length > 0 ? (
+                  (Array.isArray(q.sub_questions) &&
+                  q.sub_questions.length > 0 ? (
                     <div className="space-y-3">
-                      <div className="text-xs font-semibold text-slate-700">
+                      <div className="jk-label !mb-0">
                         Subsoal &amp; Kunci Jawaban
                       </div>
                       {q.sub_questions.map((sub, subIdx) => (
                         <div
                           key={sub.label}
-                          className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2"
+                          className="p-4 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] space-y-2.5"
                         >
-                          <div className="text-xs font-bold uppercase text-[#1D63FF]">
+                          <div className="jk-chip jk-chip-brand jk-mono uppercase">
                             Bagian {sub.label}
                           </div>
                           <input
@@ -610,13 +617,16 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                             onChange={(e) =>
                               updateQuestion(idx, (item) => ({
                                 ...item,
-                                sub_questions: item.sub_questions?.map((s, si) =>
-                                  si === subIdx ? { ...s, prompt: e.target.value } : s
+                                sub_questions: item.sub_questions?.map(
+                                  (s, si) =>
+                                    si === subIdx
+                                      ? { ...s, prompt: e.target.value }
+                                      : s
                                 ),
                               }))
                             }
                             placeholder="Pertanyaan subsoal..."
-                            className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                            className="jk-input !h-9 !text-[13px]"
                           />
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input
@@ -625,18 +635,19 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                               onChange={(e) =>
                                 updateQuestion(idx, (item) => ({
                                   ...item,
-                                  sub_questions: item.sub_questions?.map((s, si) =>
-                                    si === subIdx
-                                      ? {
-                                          ...s,
-                                          file_answer: e.target.value || null,
-                                        }
-                                      : s
+                                  sub_questions: item.sub_questions?.map(
+                                    (s, si) =>
+                                      si === subIdx
+                                        ? {
+                                            ...s,
+                                            file_answer: e.target.value || null,
+                                          }
+                                        : s
                                   ),
                                 }))
                               }
                               placeholder="Kunci resmi (opsional)..."
-                              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                              className="jk-input !h-9 !text-[13px]"
                             />
                             <input
                               type="text"
@@ -644,15 +655,16 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                               onChange={(e) =>
                                 updateQuestion(idx, (item) => ({
                                   ...item,
-                                  sub_questions: item.sub_questions?.map((s, si) =>
-                                    si === subIdx
-                                      ? { ...s, ai_answer: e.target.value }
-                                      : s
+                                  sub_questions: item.sub_questions?.map(
+                                    (s, si) =>
+                                      si === subIdx
+                                        ? { ...s, ai_answer: e.target.value }
+                                        : s
                                   ),
                                 }))
                               }
                               placeholder="Jawaban AI..."
-                              className="w-full px-3 py-1.5 text-xs rounded-lg border border-emerald-200 bg-white"
+                              className="jk-input !h-9 !text-[13px]"
                             />
                           </div>
                           <textarea
@@ -661,33 +673,38 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                             onChange={(e) =>
                               updateQuestion(idx, (item) => ({
                                 ...item,
-                                sub_questions: item.sub_questions?.map((s, si) =>
-                                  si === subIdx
-                                    ? { ...s, ai_explanation: e.target.value }
-                                    : s
+                                sub_questions: item.sub_questions?.map(
+                                  (s, si) =>
+                                    si === subIdx
+                                      ? {
+                                          ...s,
+                                          ai_explanation: e.target.value,
+                                        }
+                                      : s
                                 ),
                               }))
                             }
                             placeholder="Pembahasan subsoal..."
-                            className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+                            className="jk-input !text-[13px]"
                           />
                           {isPreview &&
                             (sub.prompt.trim() ||
                               sub.ai_answer.trim() ||
                               sub.ai_explanation.trim()) && (
-                              <div className="p-2.5 rounded-lg bg-white border border-slate-200/80 text-xs text-slate-700 space-y-1.5">
+                              <div className="p-3 rounded-lg bg-[var(--jk-surface)] border border-[var(--jk-line)] text-[12.5px] text-[var(--jk-ink-2)] space-y-1.5">
                                 {sub.prompt.trim() && (
                                   <div className="whitespace-pre-line">
                                     <LatexText text={sub.prompt} />
                                   </div>
                                 )}
                                 {sub.ai_answer.trim() && (
-                                  <div className="text-emerald-700 font-medium">
-                                    Jawaban AI: <LatexText text={sub.ai_answer} />
+                                  <div className="text-[var(--jk-green)] font-semibold">
+                                    Jawaban AI:{' '}
+                                    <LatexText text={sub.ai_answer} />
                                   </div>
                                 )}
                                 {sub.ai_explanation.trim() && (
-                                  <div className="text-slate-600 whitespace-pre-line pt-1 border-t border-slate-100">
+                                  <div className="text-[var(--jk-muted)] whitespace-pre-line pt-1.5 border-t border-[var(--jk-line)]">
                                     <LatexText text={sub.ai_explanation} />
                                   </div>
                                 )}
@@ -699,13 +716,15 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Kunci Resmi (Opsional, Prioritas Koreksi)
+                        <label className="jk-label">
+                          Kunci Resmi (Opsional)
                         </label>
                         <input
                           type="text"
                           value={
-                            typeof q.file_answer === 'string' ? q.file_answer : ''
+                            typeof q.file_answer === 'string'
+                              ? q.file_answer
+                              : ''
                           }
                           onChange={(e) =>
                             updateQuestion(idx, (item) => ({
@@ -716,11 +735,11 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                             }))
                           }
                           placeholder="Kosongkan jika ikut Jawaban AI"
-                          className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF]"
+                          className="jk-input !h-10"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-emerald-800 mb-1">
+                        <label className="jk-label !text-[var(--jk-green)]">
                           Jawaban AI
                         </label>
                         <input
@@ -735,12 +754,12 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                             }))
                           }
                           placeholder="Jawaban singkat yang benar..."
-                          className="w-full px-3 py-2 text-sm rounded-xl border border-emerald-200 focus:outline-none focus:border-emerald-500"
+                          className="jk-input !h-10"
                         />
                         {isPreview &&
                           typeof q.ai_answer === 'string' &&
                           q.ai_answer.trim() && (
-                            <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 border border-emerald-200/70 text-xs text-emerald-800">
+                            <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--jk-green-soft)] text-[12.5px] text-[var(--jk-green)]">
                               <LatexText text={q.ai_answer} />
                             </div>
                           )}
@@ -749,10 +768,8 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                   ))}
 
                 {/* Explanation */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Pembahasan
-                  </label>
+                <div className="space-y-2">
+                  <label className="jk-label">Pembahasan</label>
                   <textarea
                     rows={3}
                     value={q.ai_explanation}
@@ -763,10 +780,10 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
                       }))
                     }
                     placeholder="Tulis pembahasan langkah demi langkah..."
-                    className="w-full px-3.5 py-2 text-xs leading-relaxed rounded-xl border border-slate-200 focus:outline-none focus:border-[#1D63FF] resize-y"
+                    className="jk-input !text-[13px]"
                   />
                   {isPreview && q.ai_explanation.trim() && (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 whitespace-pre-line">
+                    <div className="p-3.5 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] text-[13px] text-[var(--jk-ink-2)] whitespace-pre-line">
                       <LatexText text={q.ai_explanation} />
                     </div>
                   )}
@@ -781,7 +798,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
           <button
             type="button"
             onClick={handleAddQuestion}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl border border-dashed border-slate-300 bg-white hover:border-[#1D63FF] hover:text-[#1D63FF] text-slate-600 transition cursor-pointer"
+            className="jk-btn jk-btn-outline"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Soal Baru</span>
@@ -791,7 +808,7 @@ export function TryoutEditorClient({ tryout }: TryoutEditorClientProps) {
             type="button"
             onClick={() => void handleSave()}
             disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 cursor-pointer"
+            className="jk-btn jk-btn-primary"
           >
             {isSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

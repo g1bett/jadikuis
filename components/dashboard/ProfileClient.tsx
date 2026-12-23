@@ -8,12 +8,9 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
-  Mail,
-  Receipt,
   RefreshCw,
   Save,
   Trash2,
-  User as UserIcon,
   XCircle,
 } from 'lucide-react';
 import type { Transaction } from '@/types/examify';
@@ -30,11 +27,7 @@ const ALLOWED_TYPES = new Set([
 ]);
 
 function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
 export function ProfileClient() {
@@ -48,12 +41,10 @@ export function ProfileClient() {
   const [isRemovingAvatar, setIsRemovingAvatar] = useState(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
 
-  // Transaction History & Midtrans Status Sync
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoadingTx, setIsLoadingTx] = useState(true);
   const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
 
-  // Account deletion state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -119,7 +110,10 @@ export function ProfileClient() {
             'success'
           );
         } else {
-          showToast('Pembayaran sudah berhasil dan kuota telah masuk.', 'success');
+          showToast(
+            'Pembayaran sudah berhasil dan kuota telah masuk.',
+            'success'
+          );
         }
         await refreshCredits();
       } else if (nextStatus === 'failed') {
@@ -297,24 +291,20 @@ export function ProfileClient() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-6 jk-fade-in">
       <div>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
-          Profile
+        <h1 className="jk-display text-[30px] sm:text-[34px] leading-tight text-[var(--jk-ink)]">
+          Profil
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Kelola nama tampilan, foto profil, riwayat transaksi, dan keamanan akunmu di JadiKuis.
+        <p className="text-[14px] text-[var(--jk-muted)] mt-1">
+          Kelola data akun dan riwayat pembelian kuota.
         </p>
       </div>
 
-      {/* Foto Profil Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6">
-        <h2 className="text-sm font-semibold text-slate-800 mb-4">
-          Foto Profil
-        </h2>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-          <div className="relative w-20 h-20 shrink-0">
+      {/* Account & Avatar Card */}
+      <form onSubmit={handleSaveName} className="jk-card p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-[var(--jk-line)]">
+          <div className="relative w-16 h-16 shrink-0">
             {profile.avatar_url && !avatarLoadFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -322,23 +312,23 @@ export function ProfileClient() {
                 alt={displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarLoadFailed(true)}
-                className="w-20 h-20 rounded-full object-cover border border-slate-200 bg-slate-50"
+                className="w-16 h-16 rounded-full object-cover border border-[var(--jk-line)]"
               />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-blue-50 text-[#1D63FF] border border-blue-100 flex items-center justify-center text-xl font-bold">
+              <div className="w-16 h-16 rounded-full bg-[var(--jk-brand-soft)] text-[var(--jk-brand-ink)] border border-[var(--jk-brand-border)] flex items-center justify-center text-lg font-bold jk-mono">
                 {initials}
               </div>
             )}
 
             {(isUploadingAvatar || isRemovingAvatar) && (
-              <div className="absolute inset-0 rounded-full bg-slate-900/45 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-[var(--jk-ink)]/45 flex items-center justify-center">
                 <Loader2 className="w-5 h-5 text-white animate-spin" />
               </div>
             )}
           </div>
 
-          <div className="space-y-2.5 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="space-y-2 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -346,12 +336,11 @@ export function ProfileClient() {
                 onChange={handleAvatarChange}
                 className="hidden"
               />
-
               <button
                 type="button"
                 disabled={isUploadingAvatar || isRemovingAvatar}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 cursor-pointer"
+                className="jk-btn jk-btn-outline jk-btn-sm"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>
@@ -367,83 +356,57 @@ export function ProfileClient() {
                 <button
                   type="button"
                   disabled={isUploadingAvatar || isRemovingAvatar}
-                  onClick={handleRemoveAvatar}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-50 hover:bg-red-50 text-slate-600 hover:text-red-600 border border-slate-200/80 hover:border-red-200 rounded-xl transition disabled:opacity-60 cursor-pointer"
+                  onClick={() => void handleRemoveAvatar()}
+                  className="jk-btn jk-btn-ghost jk-btn-sm hover:!text-[var(--jk-red)] hover:!bg-[var(--jk-red-soft)]"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>{isRemovingAvatar ? 'Menghapus...' : 'Hapus Foto'}</span>
+                  <span>{isRemovingAvatar ? 'Menghapus...' : 'Hapus'}</span>
                 </button>
               )}
             </div>
-
-            <p className="text-xs text-slate-400">
-              Format JPG, PNG, WEBP, atau GIF. Ukuran maksimal 2 MB.
+            <p className="text-[12px] text-[var(--jk-faint)]">
+              JPG, PNG, WEBP, atau GIF · Maks. 2 MB.
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Informasi Akun Card */}
-      <form
-        onSubmit={handleSaveName}
-        className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6 space-y-5"
-      >
-        <h2 className="text-sm font-semibold text-slate-800">
-          Informasi Akun
-        </h2>
-
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="profile-full-name"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              Nama Lengkap
+            <label htmlFor="profile-full-name" className="jk-label">
+              Nama lengkap
             </label>
-            <div className="relative">
-              <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                id="profile-full-name"
-                type="text"
-                required
-                maxLength={80}
-                placeholder="Masukkan nama lengkap"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-              />
-            </div>
+            <input
+              id="profile-full-name"
+              type="text"
+              required
+              maxLength={80}
+              placeholder="Masukkan nama lengkap"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="jk-input"
+            />
           </div>
 
           <div>
-            <label
-              htmlFor="profile-email"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
+            <label htmlFor="profile-email" className="jk-label">
               Email
             </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                id="profile-email"
-                type="email"
-                readOnly
-                disabled
-                value={profile.email}
-                className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 cursor-not-allowed"
-              />
-            </div>
-            <p className="text-[11px] text-slate-400 mt-1.5">
-              Email ini digunakan untuk masuk ke akun JadiKuis milikmu.
-            </p>
+            <input
+              id="profile-email"
+              type="email"
+              readOnly
+              disabled
+              value={profile.email}
+              className="jk-input"
+            />
           </div>
         </div>
 
-        <div className="pt-2 flex justify-end">
+        <div className="flex justify-end">
           <button
             type="submit"
             disabled={isSavingName || !isNameChanged || !trimmedInput}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="jk-btn jk-btn-primary jk-btn-sm"
           >
             {isSavingName ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -455,20 +418,17 @@ export function ProfileClient() {
         </div>
       </form>
 
-      {/* Riwayat Transaksi Kuota Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6 space-y-4">
+      {/* Transaction History */}
+      <div className="jk-card p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-[#1D63FF]" />
-            <h2 className="text-sm font-semibold text-slate-800">
-              Riwayat Transaksi Kuota
-            </h2>
-          </div>
+          <h2 className="text-[15px] font-semibold text-[var(--jk-ink)]">
+            Riwayat Transaksi Kuota
+          </h2>
           <button
             type="button"
             onClick={() => void loadTransactions()}
             disabled={isLoadingTx}
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
+            className="jk-btn jk-btn-ghost jk-btn-sm !h-8"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${isLoadingTx ? 'animate-spin' : ''}`}
@@ -478,12 +438,12 @@ export function ProfileClient() {
         </div>
 
         {isLoadingTx ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+          <div className="py-6 flex items-center justify-center gap-2 text-[13px] text-[var(--jk-faint)]">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>Memuat riwayat transaksi...</span>
           </div>
         ) : transactions.length === 0 ? (
-          <p className="text-xs text-slate-400 py-2">
+          <p className="text-[13px] text-[var(--jk-faint)] py-1">
             Belum ada riwayat pembelian kuota.
           </p>
         ) : (
@@ -493,39 +453,37 @@ export function ProfileClient() {
               return (
                 <div
                   key={tx.id}
-                  className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 rounded-xl bg-[var(--jk-sunken)] border border-[var(--jk-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900">
-                        +{tx.quota_amount} Kuota
+                    <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+                      <span className="font-semibold text-[var(--jk-ink)]">
+                        +{tx.quota_amount} kuota
                       </span>
-                      <span className="text-xs font-semibold text-[#1D63FF]">
+                      <span className="jk-mono font-semibold text-[var(--jk-brand-ink)]">
                         {formatRupiah(tx.gross_amount)}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400 truncate">
-                      {tx.order_id}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11.5px] text-[var(--jk-muted)] truncate">
+                      <span className="jk-mono">{tx.order_id}</span> ·{' '}
                       {formatDateId(tx.created_at)}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
                     {tx.status === 'paid' ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                      <span className="jk-chip jk-chip-green">
                         <CheckCircle2 className="w-3 h-3" />
                         <span>Berhasil</span>
                       </span>
                     ) : tx.status === 'failed' ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-50 text-red-600 border border-red-200/70">
+                      <span className="jk-chip jk-chip-red">
                         <XCircle className="w-3 h-3" />
-                        <span>Gagal / Kedaluwarsa</span>
+                        <span>Gagal</span>
                       </span>
                     ) : (
                       <>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70">
+                        <span className="jk-chip jk-chip-marker">
                           <Clock className="w-3 h-3" />
                           <span>Menunggu</span>
                         </span>
@@ -535,7 +493,7 @@ export function ProfileClient() {
                           onClick={() =>
                             void handleCheckTransactionStatus(tx.order_id)
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-white border border-slate-200 hover:border-[#1D63FF] hover:text-[#1D63FF] text-slate-700 transition cursor-pointer disabled:opacity-60"
+                          className="jk-btn jk-btn-outline jk-btn-sm !h-7 !text-[12px]"
                         >
                           {isSyncing ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -553,36 +511,40 @@ export function ProfileClient() {
           </div>
         )}
 
-        <p className="text-[11px] text-slate-400">
-          Sudah membayar tetapi kuota belum masuk? Klik <strong>Cek Status</strong> pada transaksi berstatus Menunggu untuk menyinkronkan langsung dengan Midtrans.
+        <p className="text-[12px] text-[var(--jk-faint)]">
+          Sudah membayar tetapi kuota belum masuk? Klik{' '}
+          <strong className="text-[var(--jk-muted)]">Cek Status</strong> pada
+          transaksi berstatus Menunggu untuk menyinkronkan langsung dengan
+          Midtrans.
         </p>
       </div>
 
-      {/* Danger Zone: Delete Account */}
-      <div className="bg-white rounded-2xl border border-red-200/70 shadow-sm p-6 space-y-3">
-        <div className="flex items-center gap-2 text-red-700">
+      {/* Danger Zone */}
+      <div className="jk-card p-6 border-[var(--jk-red)]/30 space-y-3">
+        <div className="flex items-center gap-2 text-[var(--jk-red)] text-[14.5px] font-semibold">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <h2 className="text-sm font-semibold">Hapus Akun</h2>
+          <span>Hapus Akun</span>
         </div>
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <p className="text-[13px] text-[var(--jk-muted)] leading-relaxed">
           Menghapus akun akan menghapus permanen seluruh paket tryout, riwayat
-          nilai, sisa kuota, dan foto profilmu. Tindakan ini tidak dapat dibatalkan.
+          pengerjaan, sisa kuota, dan foto profilmu. Tindakan ini tidak dapat
+          dibatalkan.
         </p>
 
         {!showDeleteConfirm ? (
           <button
             type="button"
             onClick={() => setShowDeleteConfirm(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 transition cursor-pointer"
+            className="jk-btn jk-btn-outline jk-btn-sm !text-[var(--jk-red)] !border-[var(--jk-red)]/35 hover:!bg-[var(--jk-red-soft)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Hapus Akun Permanen</span>
           </button>
         ) : (
-          <div className="p-4 rounded-xl bg-red-50/70 border border-red-200 space-y-3">
+          <div className="p-4 rounded-xl bg-[var(--jk-red-soft)]/70 border border-[var(--jk-red)]/25 space-y-3">
             <label
               htmlFor="delete-account-confirm"
-              className="block text-xs font-medium text-red-800"
+              className="block text-[12.5px] font-medium text-[var(--jk-red)]"
             >
               Ketik <strong>HAPUS</strong> untuk mengonfirmasi penghapusan akun:
             </label>
@@ -593,7 +555,7 @@ export function ProfileClient() {
               onChange={(e) => setDeleteConfirmInput(e.target.value)}
               placeholder="Ketik HAPUS"
               disabled={isDeletingAccount}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-red-200 bg-white focus:outline-none focus:border-red-500"
+              className="jk-input !h-9"
             />
             <div className="flex items-center gap-2">
               <button
@@ -603,7 +565,7 @@ export function ProfileClient() {
                   setShowDeleteConfirm(false);
                   setDeleteConfirmInput('');
                 }}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-white rounded-xl transition cursor-pointer"
+                className="jk-btn jk-btn-ghost jk-btn-sm"
               >
                 Batal
               </button>
@@ -614,13 +576,15 @@ export function ProfileClient() {
                   deleteConfirmInput.trim().toUpperCase() !== 'HAPUS'
                 }
                 onClick={() => void handleDeleteAccount()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl transition disabled:opacity-50 cursor-pointer"
+                className="jk-btn jk-btn-danger jk-btn-sm"
               >
                 {isDeletingAccount && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 )}
                 <span>
-                  {isDeletingAccount ? 'Menghapus Akun...' : 'Konfirmasi Hapus Akun'}
+                  {isDeletingAccount
+                    ? 'Menghapus Akun...'
+                    : 'Konfirmasi Hapus Akun'}
                 </span>
               </button>
             </div>

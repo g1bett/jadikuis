@@ -1,24 +1,415 @@
 @import "tailwindcss";
 
 :root {
-  --brand-primary: #1D63FF;
-  --brand-accent: #10B981;
-  --brand-dark: #0F172A;
-  --brand-muted: #64748B;
-  --brand-bg: #FFFFFF;
-  --background: #F8FAFC;
-  --foreground: #0F172A;
+  --jk-font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --jk-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Harmonized warm neutral surfaces */
+  --jk-paper: #faf9f6;
+  --jk-sidebar: #f2efe9;
+  --jk-nav-hover: #eae6dd;
+  --jk-nav-active: #e3ded3;
+  --jk-paper-2: #edeae2;
+  --jk-surface: #ffffff;
+  --jk-sunken: #f5f2ec;
+
+  /* Ink & borders */
+  --jk-ink: #1b1e26;
+  --jk-ink-2: #3f4554;
+  --jk-muted: #6c7282;
+  --jk-faint: #989dab;
+  --jk-line: #e7e3da;
+  --jk-line-strong: #d6d0c4;
+
+  /* Refined brand & semantic palette */
+  --jk-brand: #2558d9;
+  --jk-brand-ink: #1d46b2;
+  --jk-brand-soft: #ecf1fc;
+  --jk-brand-border: #cddbfa;
+
+  --jk-green: #128354;
+  --jk-green-soft: #e5f4ec;
+  --jk-red: #c94435;
+  --jk-red-soft: #fbece9;
+  --jk-marker: #fce27c;
+  --jk-marker-soft: #fff8db;
+  --jk-marker-edge: #dcb31e;
+
+  --jk-shadow-sm: 0 1px 2px rgba(27, 30, 38, 0.035),
+    0 2px 8px -2px rgba(27, 30, 38, 0.045);
+  --jk-shadow-md: 0 2px 6px rgba(27, 30, 38, 0.04),
+    0 12px 28px -10px rgba(27, 30, 38, 0.09);
+  --jk-shadow-lg: 0 8px 20px -6px rgba(27, 30, 38, 0.1),
+    0 24px 56px -16px rgba(27, 30, 38, 0.2);
+
+  /* Legacy alias variables */
+  --brand-primary: var(--jk-brand);
+  --brand-accent: var(--jk-green);
+  --brand-dark: var(--jk-ink);
+  --brand-muted: var(--jk-muted);
+  --brand-bg: var(--jk-surface);
+  --background: var(--jk-paper);
+  --foreground: var(--jk-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-plus-jakarta), Arial, Helvetica, sans-serif;
+  background: var(--jk-paper);
+  color: var(--jk-ink);
+  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* KaTeX math rendering polish */
+::selection {
+  background: var(--jk-marker);
+  color: var(--jk-ink);
+}
+
+@layer components {
+  /* ---------- Typography ---------- */
+
+  .jk-display {
+    font-family: var(--jk-font-display), ui-serif, Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.022em;
+    font-variation-settings: 'SOFT' 75, 'opsz' 48;
+  }
+
+  .jk-mono {
+    font-family: var(--jk-font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jk-mark {
+    background-image: linear-gradient(
+      102deg,
+      transparent 0.15em,
+      var(--jk-marker) 0.22em,
+      var(--jk-marker) calc(100% - 0.18em),
+      transparent calc(100% - 0.12em)
+    );
+    background-size: 100% 0.44em;
+    background-repeat: no-repeat;
+    background-position: 0 88%;
+    padding: 0 0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .jk-link {
+    color: var(--jk-brand-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(37, 88, 217, 0.32);
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color 0.15s, text-decoration-color 0.15s;
+  }
+  .jk-link:hover {
+    color: var(--jk-brand);
+    text-decoration-color: var(--jk-brand);
+  }
+
+  /* ---------- Surfaces ---------- */
+
+  .jk-card {
+    background: var(--jk-surface);
+    border: 1px solid var(--jk-line);
+    border-radius: 18px;
+    box-shadow: var(--jk-shadow-sm);
+  }
+
+  .jk-card-interactive {
+    background: var(--jk-surface);
+    border: 1px solid var(--jk-line);
+    border-radius: 18px;
+    box-shadow: var(--jk-shadow-sm);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .jk-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: var(--jk-line-strong);
+    box-shadow: var(--jk-shadow-md);
+  }
+
+  .jk-hero-glow {
+    background: radial-gradient(
+        660px 360px at 84% 12%,
+        rgba(37, 88, 217, 0.06),
+        transparent 70%
+      ),
+      radial-gradient(
+        520px 320px at 12% 28%,
+        rgba(252, 226, 124, 0.2),
+        transparent 70%
+      ),
+      var(--jk-paper);
+  }
+
+  /* ---------- Buttons ---------- */
+
+  .jk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease,
+      color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+  }
+  .jk-btn:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .jk-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .jk-btn-sm {
+    height: 34px;
+    padding: 0 13px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+  .jk-btn-lg {
+    height: 48px;
+    padding: 0 24px;
+    font-size: 15px;
+    border-radius: 13px;
+  }
+  .jk-btn-primary {
+    background: var(--jk-brand);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(37, 88, 217, 0.18),
+      0 6px 16px -6px rgba(37, 88, 217, 0.42);
+  }
+  .jk-btn-primary:hover:not(:disabled) {
+    background: var(--jk-brand-ink);
+    box-shadow: 0 2px 4px rgba(37, 88, 217, 0.22),
+      0 10px 20px -8px rgba(37, 88, 217, 0.48);
+  }
+  .jk-btn-soft {
+    background: var(--jk-brand-soft);
+    color: var(--jk-brand-ink);
+    border-color: var(--jk-brand-border);
+  }
+  .jk-btn-soft:hover:not(:disabled) {
+    background: #e0e9fb;
+  }
+  .jk-btn-ink {
+    background: var(--jk-ink);
+    color: #fff;
+  }
+  .jk-btn-ink:hover:not(:disabled) {
+    background: #2f3440;
+  }
+  .jk-btn-outline {
+    background: var(--jk-surface);
+    border-color: var(--jk-line-strong);
+    color: var(--jk-ink);
+  }
+  .jk-btn-outline:hover:not(:disabled) {
+    border-color: var(--jk-ink-2);
+    background: var(--jk-sunken);
+  }
+  .jk-btn-ghost {
+    background: transparent;
+    color: var(--jk-ink-2);
+  }
+  .jk-btn-ghost:hover:not(:disabled) {
+    background: var(--jk-nav-hover);
+    color: var(--jk-ink);
+  }
+  .jk-btn-danger {
+    background: var(--jk-red);
+    color: #fff;
+  }
+  .jk-btn-danger:hover:not(:disabled) {
+    background: #ad3729;
+  }
+  .jk-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--jk-muted);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .jk-icon-btn:hover:not(:disabled) {
+    background: var(--jk-nav-hover);
+    color: var(--jk-ink);
+  }
+  .jk-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* ---------- Inputs ---------- */
+
+  .jk-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--jk-ink-2);
+    margin-bottom: 6px;
+  }
+
+  .jk-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--jk-line-strong);
+    background: var(--jk-surface);
+    font-size: 14px;
+    color: var(--jk-ink);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .jk-input::placeholder {
+    color: var(--jk-faint);
+  }
+  .jk-input:focus {
+    border-color: var(--jk-brand);
+    box-shadow: 0 0 0 3px rgba(37, 88, 217, 0.13);
+  }
+  .jk-input:disabled {
+    background: var(--jk-sunken);
+    color: var(--jk-muted);
+    cursor: not-allowed;
+  }
+  textarea.jk-input {
+    height: auto;
+    padding: 12px 14px;
+    line-height: 1.65;
+    resize: vertical;
+  }
+  select.jk-input {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236c7282' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+
+  /* ---------- Chips ---------- */
+
+  .jk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--jk-paper-2);
+    color: var(--jk-ink-2);
+  }
+  .jk-chip-green {
+    background: var(--jk-green-soft);
+    color: var(--jk-green);
+  }
+  .jk-chip-red {
+    background: var(--jk-red-soft);
+    color: var(--jk-red);
+  }
+  .jk-chip-marker {
+    background: var(--jk-marker-soft);
+    color: #7c5c00;
+  }
+  .jk-chip-brand {
+    background: var(--jk-brand-soft);
+    color: var(--jk-brand-ink);
+  }
+
+  /* ---------- Answer-sheet bubbles (LJK motif) ---------- */
+
+  .jk-bubble {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1.5px solid var(--jk-line-strong);
+    background: var(--jk-surface);
+    color: var(--jk-ink-2);
+    font-family: var(--jk-font-mono), ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background-color 0.16s ease, border-color 0.16s ease,
+      color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  }
+  .jk-bubble:hover {
+    border-color: var(--jk-brand);
+  }
+  .jk-bubble[data-shape='square'] {
+    border-radius: 10px;
+  }
+  .jk-bubble[data-state='filled'] {
+    background: var(--jk-brand);
+    border-color: var(--jk-brand);
+    color: #fff;
+  }
+  .jk-bubble[data-state='flagged'] {
+    background: var(--jk-marker);
+    border-color: var(--jk-marker-edge);
+    color: var(--jk-ink);
+  }
+  .jk-bubble[data-state='correct'] {
+    background: var(--jk-green);
+    border-color: var(--jk-green);
+    color: #fff;
+  }
+  .jk-bubble[data-state='wrong'] {
+    background: var(--jk-red);
+    border-color: var(--jk-red);
+    color: #fff;
+  }
+  .jk-bubble[data-current='true'] {
+    box-shadow: 0 0 0 2px var(--jk-surface), 0 0 0 4px var(--jk-brand);
+  }
+
+  /* ---------- Motion ---------- */
+
+  .jk-fade-in {
+    animation: jk-fade 0.26s ease-out both;
+  }
+  .jk-sheet-in {
+    animation: jk-sheet 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .jk-pop-in {
+    animation: jk-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .jk-backdrop {
+    animation: jk-backdrop 0.18s ease both;
+    background: rgba(27, 30, 38, 0.34);
+    backdrop-filter: blur(2px);
+  }
+  .jk-indeterminate {
+    animation: jk-indeterminate 1.4s ease-in-out infinite;
+  }
+}
+
+/* ---------- KaTeX math rendering polish ---------- */
+
 .katex-block .katex-display {
-  margin: 0.25rem 0;
+  margin: 0.3rem 0;
 }
 
 .katex-inline .katex {
@@ -27,4 +418,59 @@ body {
 
 .katex-block .katex {
   font-size: 1.08em;
+}
+
+@keyframes jk-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes jk-sheet {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes jk-pop {
+  from {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes jk-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes jk-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

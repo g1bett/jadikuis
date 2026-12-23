@@ -32,14 +32,14 @@ export function Logo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect width="512" height="512" rx="118" fill="#1D63FF" />
+        <rect width="512" height="512" rx="118" fill="#2558D9" />
         <path
           d="M 124 290 A 132 132 0 0 0 388 290 L 388 188 L 330 246 L 330 290 A 74 74 0 0 1 182 290 Z"
           fill="#FFFFFF"
         />
         <path
           d="M 198 201 L 252 255 L 386 121"
-          stroke="#10C470"
+          stroke="#12B86B"
           strokeWidth="58"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -48,7 +48,7 @@ export function Logo({
 
       {showText && (
         <span
-          className={`text-[#0F172A] leading-none ${textClassName}`}
+          className={`text-[var(--jk-ink)] leading-none ${textClassName}`}
         >
           <span className="font-medium tracking-[-0.02em]">Jadi</span>
           <span className="font-extrabold tracking-[-0.03em]">Kuis</span>

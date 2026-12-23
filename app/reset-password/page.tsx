@@ -54,91 +54,89 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/70 shadow-sm p-7">
-        <div className="flex flex-col items-center text-center mb-6">
-          <Link href="/" aria-label="JadiKuis Beranda" className="mb-4">
-            <Logo orientation="stacked" iconSize={48} textClassName="text-2xl" />
-          </Link>
+    <div className="min-h-screen jk-hero-glow flex flex-col">
+      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between">
+        <Link href="/" aria-label="JadiKuis Beranda">
+          <Logo iconSize={28} textClassName="text-lg" />
+        </Link>
+      </header>
 
-          <h1 className="text-xl font-semibold text-[#0F172A] mb-1">
-            Atur Password Baru
-          </h1>
-          <p className="text-xs text-slate-500">
-            Masukkan password baru yang kuat untuk mengamankan akun JadiKuis milikmu.
-          </p>
-        </div>
-
-        {errorMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 text-xs text-red-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
-            <span>{errorMsg}</span>
+      <main className="flex-1 flex items-center justify-center px-5 pb-16">
+        <div className="w-full max-w-[420px] jk-card p-6 sm:p-8 space-y-5 jk-fade-in">
+          <div className="space-y-1.5">
+            <h1 className="jk-display text-[28px] leading-tight text-[var(--jk-ink)]">
+              Atur password baru
+            </h1>
+            <p className="text-[13.5px] text-[var(--jk-muted)]">
+              Masukkan password baru yang kuat untuk mengamankan akun JadiKuis milikmu.
+            </p>
           </div>
-        )}
 
-        {success ? (
-          <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 px-4 py-3.5 text-xs text-emerald-800">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-            <span>
-              Password berhasil diperbarui! Mengalihkanmu ke dashboard...
-            </span>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label
-                htmlFor="new-password"
-                className="block text-xs font-medium text-slate-700 mb-1"
-              >
-                Password Baru
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {errorMsg && (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 px-3.5 py-2.5 text-[13px] text-[var(--jk-red)]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {success ? (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-green-soft)] border border-[var(--jk-green)]/25 px-4 py-3.5 text-[13px] text-[var(--jk-green)]">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Password berhasil diperbarui! Mengalihkanmu ke dashboard...
+              </span>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="new-password" className="jk-label">
+                  Password baru
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[var(--jk-faint)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="new-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    placeholder="Minimal 6 karakter"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="jk-input !pl-10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="confirm-password" className="jk-label">
+                  Konfirmasi password baru
+                </label>
                 <input
-                  id="new-password"
+                  id="confirm-password"
                   type="password"
                   required
                   minLength={6}
                   autoComplete="new-password"
-                  placeholder="Minimal 6 karakter"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
+                  placeholder="Ulangi password baru"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="jk-input"
                 />
               </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="block text-xs font-medium text-slate-700 mb-1"
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="jk-btn jk-btn-primary w-full"
               >
-                Konfirmasi Password Baru
-              </label>
-              <input
-                id="confirm-password"
-                type="password"
-                required
-                minLength={6}
-                autoComplete="new-password"
-                placeholder="Ulangi password baru"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-2.5 text-sm font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{isLoading ? 'Menyimpan...' : 'Simpan Password Baru'}</span>
-            </button>
-          </form>
-        )}
-      </div>
+                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isLoading ? 'Menyimpan...' : 'Simpan Password Baru'}</span>
+              </button>
+            </form>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

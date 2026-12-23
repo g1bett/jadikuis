@@ -16,21 +16,21 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200/70 shadow-sm p-7 text-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+    <div className="min-h-screen bg-[var(--jk-paper)] flex items-center justify-center p-6">
+      <div className="max-w-md w-full jk-card p-7 text-center space-y-4">
+        <div className="w-12 h-12 rounded-2xl bg-[var(--jk-red-soft)] text-[var(--jk-red)] flex items-center justify-center mx-auto">
           <AlertTriangle className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-lg font-bold text-slate-900">
-            Terjadi Kesalahan Tak Terduga
+          <h1 className="jk-display text-[22px] text-[var(--jk-ink)]">
+            Terjadi kesalahan tak terduga
           </h1>
-          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+          <p className="text-[13.5px] text-[var(--jk-muted)] mt-1.5 leading-relaxed">
             Maaf, halaman ini mengalami kendala sementara. Kamu bisa mencoba
             memuat ulang halaman atau kembali ke beranda.
           </p>
           {error.digest && (
-            <p className="text-[11px] font-mono text-slate-400 mt-2">
+            <p className="text-[11.5px] jk-mono text-[var(--jk-faint)] mt-2">
               Kode Referensi: {error.digest}
             </p>
           )}
@@ -39,15 +39,12 @@ export default function AppError({
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl transition cursor-pointer"
+            className="jk-btn jk-btn-primary jk-btn-sm"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Coba Lagi</span>
           </button>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl transition"
-          >
+          <Link href="/" className="jk-btn jk-btn-outline jk-btn-sm">
             <Home className="w-3.5 h-3.5" />
             <span>Beranda</span>
           </Link>

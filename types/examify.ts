@@ -73,6 +73,7 @@ export interface GradeResponse {
   scorePercentage: number;
   correctCount: number;
   totalQuestions: number;
+  durationSeconds?: number | null;
   attemptId: string | null;
   gradedDetails: GradedDetail[];
   questions?: Question[];
@@ -114,10 +115,29 @@ export interface TryoutWithMeta extends Omit<Tryout, 'questions'> {
   attempts: Attempt[];
 }
 
+export type AttemptMode = 'exam' | 'practice';
+
 export interface Attempt {
   id: string;
   tryout_id: string;
   user_id: string;
+  mode?: AttemptMode;
+  duration_seconds?: number | null;
+  score_percentage: number;
+  correct_count: number;
+  total_questions: number;
+  created_at: string;
+}
+
+export interface AttemptHistoryItem {
+  id: string;
+  tryout_id: string;
+  tryout_title: string;
+  share_code: string;
+  question_count: number;
+  is_owner: boolean;
+  mode: AttemptMode;
+  duration_seconds: number | null;
   score_percentage: number;
   correct_count: number;
   total_questions: number;

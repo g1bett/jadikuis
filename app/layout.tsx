@@ -32,7 +32,7 @@ function getAppUrl(): URL {
 export const metadata: Metadata = {
   metadataBase: getAppUrl(),
   title: {
-    default: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    default: "JadiKuis",
     template: "%s | JadiKuis",
   },
   description:
@@ -50,13 +50,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "id_ID",
     siteName: "JadiKuis",
-    title: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    title: "JadiKuis",
     description:
       "Unggah foto kertas soal, PDF, atau DOCX dan ubah menjadi simulasi tryout CBT lengkap dengan koreksi & pembahasan AI.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    title: "JadiKuis",
     description:
       "Ubah foto & dokumen soal menjadi simulasi tryout CBT interaktif berbasis AI dalam hitungan detik.",
   },
@@ -76,6 +76,17 @@ export default function RootLayout({
   return (
     <html lang="id">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,75,400..600;1,9..144,75,400..600&family=JetBrains+Mono:wght@500;600;700&display=swap"
+        />
         {supabaseOrigin && (
           <>
             <link
@@ -88,7 +99,7 @@ export default function RootLayout({
         )}
       </head>
       <body
-        className={`${plusJakartaSans.variable} antialiased bg-slate-50 text-[#0F172A]`}
+        className={`${plusJakartaSans.variable} antialiased bg-[var(--jk-paper)] text-[var(--jk-ink)]`}
       >
         {children}
       </body>

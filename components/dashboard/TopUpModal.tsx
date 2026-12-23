@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, CreditCard, Sparkles, Loader2, AlertCircle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, CreditCard, Loader2, X } from 'lucide-react';
 import { QUOTA_PACKAGES, type QuotaPackageType } from '@/types/examify';
 import { useDashboard } from './DashboardContext';
 
@@ -73,11 +74,7 @@ function loadMidtransSnapScript(): Promise<boolean> {
 }
 
 function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 }
 
 export function TopUpModal({
@@ -90,7 +87,6 @@ export function TopUpModal({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Preload Midtrans Snap script as soon as the modal opens
   useEffect(() => {
     if (!isOpen) {
       setErrorMsg(null);
@@ -100,7 +96,19 @@ export function TopUpModal({
     void loadMidtransSnapScript();
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const chosenPkg =
+    QUOTA_PACKAGES.find((p) => p.id === selectedPkg) ?? QUOTA_PACKAGES[1];
 
   const syncOrderStatus = async (orderId: string | undefined) => {
     if (orderId) {
@@ -115,7 +123,6 @@ export function TopUpModal({
       }
     }
     onPaymentSuccess?.();
-    // Follow-up refresh in case settlement propagates shortly after popup closes
     setTimeout(() => {
       onPaymentSuccess?.();
     }, 2500);
@@ -156,7 +163,7 @@ export function TopUpModal({
           },
           onPending: () => {
             showToast(
-              'Menunggu pembayaran. Kamu juga bisa cek statusnya kapan saja di halaman Profile.',
+              'Menunggu pembayaran. Kamu juga bisa cek statusnya kapan saja di halaman Profil.',
               'info'
             );
             void syncOrderStatus(orderId);
@@ -171,10 +178,7 @@ export function TopUpModal({
         });
       } else if (typeof data.redirectUrl === 'string' && data.redirectUrl) {
         window.open(data.redirectUrl, '_blank', 'noopener,noreferrer');
-        showToast(
-          'Halaman pembayaran Midtrans dibuka di tab baru.',
-          'info'
-        );
+        showToast('Halaman pembayaran Midtrans dibuka di tab baru.', 'info');
         onClose();
       } else {
         setErrorMsg(
@@ -188,30 +192,30 @@ export function TopUpModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 jk-backdrop"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white rounded-2xl border border-slate-200/70 shadow-xl p-6 space-y-5"
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-md bg-[var(--jk-surface)] rounded-t-2xl sm:rounded-2xl border border-[var(--jk-line)] shadow-[var(--jk-shadow-lg)] p-6 space-y-5 jk-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 mb-1">
-              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
-              <span>Top Up Kuota JadiKuis</span>
-            </div>
-            <h2 className="text-lg font-bold text-slate-900">Beli Kuota Tryout</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              1 kuota dapat digunakan untuk membuat 1 tryout AI atau menambah +10 kapasitas share.
+            <h2 className="jk-display text-[24px] leading-tight text-[var(--jk-ink)]">
+              Tambah Kuota
+            </h2>
+            <p className="text-[13px] text-[var(--jk-muted)] mt-1">
+              1 kuota = 1 tryout AI baru atau +10 kapasitas share.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+            className="jk-icon-btn"
             aria-label="Tutup modal"
           >
             <X className="w-4 h-4" />
@@ -219,8 +223,8 @@ export function TopUpModal({
         </div>
 
         {errorMsg && (
-          <div className="flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 text-xs text-red-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
+          <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 px-3.5 py-2.5 text-[13px] text-[var(--jk-red)]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -233,31 +237,27 @@ export function TopUpModal({
                 key={pkg.id}
                 type="button"
                 onClick={() => setSelectedPkg(pkg.id)}
-                className={`w-full text-left p-4 rounded-xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                className={`w-full text-left p-4 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
                   isSelected
-                    ? 'border-[#1D63FF] bg-blue-50/50 ring-2 ring-blue-100'
-                    : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70'
+                    ? 'border-[var(--jk-brand)] bg-[var(--jk-brand-soft)]/50 shadow-[0_0_0_2px_rgba(37,88,217,0.12)]'
+                    : 'border-[var(--jk-line)] hover:border-[var(--jk-line-strong)] bg-[var(--jk-surface)]'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-[15px] font-bold text-[var(--jk-ink)]">
                       {pkg.label}
                     </span>
                     {pkg.popular && (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                        Populer
-                      </span>
+                      <span className="jk-chip jk-chip-marker">Populer</span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-[12.5px] text-[var(--jk-muted)] mt-0.5">
                     {pkg.description}
                   </p>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="text-sm font-bold text-[#1D63FF]">
-                    {formatRupiah(pkg.amount)}
-                  </div>
+                <div className="jk-mono text-[15px] font-bold text-[var(--jk-ink)] shrink-0">
+                  {formatRupiah(pkg.amount)}
                 </div>
               </button>
             );
@@ -266,18 +266,25 @@ export function TopUpModal({
 
         <button
           type="button"
-          onClick={handleCheckout}
+          onClick={() => void handleCheckout()}
           disabled={isLoading}
-          className="w-full py-2.5 px-4 text-sm font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
+          className="jk-btn jk-btn-primary w-full"
         >
           {isLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (
             <CreditCard className="w-4 h-4" />
           )}
-          <span>{isLoading ? 'Memproses...' : 'Lanjut Pembayaran'}</span>
+          <span>
+            {isLoading
+              ? 'Memproses...'
+              : `Bayar ${formatRupiah(chosenPkg.amount)}`}
+          </span>
         </button>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }

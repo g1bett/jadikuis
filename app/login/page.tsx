@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { Logo } from '@/components/Logo';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
@@ -63,125 +63,121 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200/70 shadow-sm p-7">
-        <div className="flex flex-col items-center text-center mb-6">
-          <Link href="/" aria-label="JadiKuis Beranda" className="mb-4">
-            <Logo orientation="stacked" iconSize={52} textClassName="text-2xl" />
-          </Link>
+    <div className="min-h-screen jk-hero-glow flex flex-col">
+      <header className="w-full max-w-6xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between">
+        <Link href="/" aria-label="JadiKuis Beranda">
+          <Logo iconSize={28} textClassName="text-lg" />
+        </Link>
+        <Link href="/register" className="jk-btn jk-btn-ghost jk-btn-sm">
+          Belum punya akun? Daftar
+        </Link>
+      </header>
 
-          <h1 className="text-xl font-semibold text-[#0F172A] mb-1">
-            Masuk ke JadiKuis
-          </h1>
-          <p className="text-xs text-slate-500">
-            Ubah foto &amp; dokumen soal menjadi simulasi tryout AI.
+      <main className="flex-1 flex items-center justify-center px-5 pb-16">
+        <div className="w-full max-w-[420px] jk-card p-6 sm:p-8 space-y-5 jk-fade-in">
+          <div>
+            <h1 className="jk-display text-[28px] leading-tight text-[var(--jk-ink)]">
+              Selamat datang kembali
+            </h1>
+          </div>
+
+          {errorMsg && (
+            <div className="flex items-start gap-2.5 rounded-xl bg-[var(--jk-red-soft)] border border-[var(--jk-red)]/25 px-3.5 py-2.5 text-[13px] text-[var(--jk-red)]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <GoogleAuthButton
+            label="Lanjutkan dengan Google"
+            nextPath={nextPath}
+            disabled={isLoading}
+            onError={setErrorMsg}
+          />
+
+          <div className="flex items-center gap-3 text-[12px] text-[var(--jk-faint)]">
+            <span className="flex-1 h-px bg-[var(--jk-line)]" />
+            <span>atau masuk dengan email</span>
+            <span className="flex-1 h-px bg-[var(--jk-line)]" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="email" className="jk-label">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="nama@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="jk-input"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="password" className="jk-label !mb-0">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-[12px] font-medium text-[var(--jk-brand-ink)] hover:underline"
+                >
+                  Lupa password?
+                </Link>
+              </div>
+              <input
+                id="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="jk-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="jk-btn jk-btn-primary w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>Masuk</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="text-center text-[12.5px] text-[var(--jk-muted)]">
+            Belum punya akun?{' '}
+            <Link href="/register" className="font-semibold jk-link">
+              Daftar gratis
+            </Link>
+          </p>
+
+          <p className="pt-4 border-t border-[var(--jk-line)] text-center text-[11.5px] text-[var(--jk-faint)]">
+            Dengan masuk, kamu menyetujui{' '}
+            <Link href="/terms" className="underline hover:text-[var(--jk-ink-2)]">
+              Syarat &amp; Ketentuan
+            </Link>{' '}
+            dan{' '}
+            <Link href="/privacy" className="underline hover:text-[var(--jk-ink-2)]">
+              Kebijakan Privasi
+            </Link>
+            .
           </p>
         </div>
-
-        {errorMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200/80 px-3.5 py-2.5 text-xs text-red-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <GoogleAuthButton
-          label="Lanjutkan dengan Google"
-          nextPath={nextPath}
-          disabled={isLoading}
-          onError={setErrorMsg}
-        />
-
-        <div className="relative my-5">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
-            <div className="w-full border-t border-slate-200" />
-          </div>
-          <div className="relative flex justify-center text-[11px]">
-            <span className="bg-white px-3 text-slate-400">
-              atau masuk dengan email
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-xs font-medium text-slate-700 mb-1"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label
-                htmlFor="password"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-[11px] font-medium text-[#1D63FF] hover:underline"
-              >
-                Lupa password?
-              </Link>
-            </div>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#1D63FF] focus:ring-2 focus:ring-blue-100 transition"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-2.5 text-sm font-semibold bg-[#1D63FF] hover:bg-blue-700 text-white rounded-xl shadow-sm transition disabled:opacity-60 inline-flex items-center justify-center gap-2"
-          >
-            {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>{isLoading ? 'Memproses...' : 'Masuk'}</span>
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-xs text-slate-500">
-          Belum punya akun?{' '}
-          <Link
-            href="/register"
-            className="text-[#1D63FF] font-semibold hover:underline"
-          >
-            Daftar gratis
-          </Link>
-        </p>
-
-        <p className="mt-4 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
-          Dengan masuk, kamu menyetujui{' '}
-          <Link href="/terms" className="underline hover:text-slate-600">
-            Syarat &amp; Ketentuan
-          </Link>{' '}
-          dan{' '}
-          <Link href="/privacy" className="underline hover:text-slate-600">
-            Kebijakan Privasi
-          </Link>
-          .
-        </p>
-      </div>
+      </main>
     </div>
   );
 }
@@ -190,8 +186,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-          <Loader2 className="w-6 h-6 text-[#1D63FF] animate-spin" />
+        <div className="min-h-screen bg-[var(--jk-paper)] flex items-center justify-center">
+          <Loader2 className="w-6 h-6 text-[var(--jk-brand)] animate-spin" />
         </div>
       }
     >

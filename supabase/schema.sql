@@ -63,11 +63,19 @@ create table if not exists public.attempts (
   id uuid primary key default gen_random_uuid(),
   tryout_id uuid not null references public.tryouts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
+  mode text not null default 'exam' check (mode in ('exam', 'practice')),
+  duration_seconds integer check (duration_seconds is null or duration_seconds >= 0),
   score_percentage integer not null check (score_percentage >= 0 and score_percentage <= 100),
   correct_count integer not null check (correct_count >= 0),
   total_questions integer not null check (total_questions >= 0),
   created_at timestamptz not null default now()
 );
+
+-- Ensure attempt history columns exist on existing databases
+alter table public.attempts
+  add column if not exists mode text not null default 'exam' check (mode in ('exam', 'practice'));
+alter table public.attempts
+  add column if not exists duration_seconds integer check (duration_seconds is null or duration_seconds >= 0);
 
 -- Table 5: transactions
 create table if not exists public.transactions (

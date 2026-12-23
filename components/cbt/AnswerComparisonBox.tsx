@@ -43,16 +43,16 @@ export function AnswerComparisonBox({
 
   if (hasSubQuestions && question.sub_questions) {
     return (
-      <div className="mt-5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-4 text-sm space-y-3">
+      <div className="mt-5 rounded-2xl border border-[var(--jk-line)] bg-[var(--jk-sunken)] p-4 sm:p-5 text-[13.5px] space-y-3 jk-fade-in">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-xs text-[#1D63FF] py-2">
+          <div className="flex items-center gap-2 text-[13px] text-[var(--jk-brand-ink)] py-2">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             <span>
               AI sedang mengerjakan &amp; menyusun pembahasan setiap subsoal...
             </span>
           </div>
         ) : error ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-red-600 py-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--jk-red)] py-1">
             <div className="flex items-center gap-1.5">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -61,9 +61,9 @@ export function AnswerComparisonBox({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 hover:bg-red-50 font-medium transition cursor-pointer"
+                className="jk-btn jk-btn-outline jk-btn-sm !h-8"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Coba Lagi</span>
               </button>
             )}
@@ -77,44 +77,48 @@ export function AnswerComparisonBox({
               return (
                 <div
                   key={sub.label}
-                  className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-2"
+                  className="rounded-xl border border-[var(--jk-line)] bg-[var(--jk-surface)] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-bold uppercase bg-blue-50 text-[#1D63FF] px-2 py-0.5 rounded-md shrink-0">
+                    <span className="jk-chip jk-chip-brand jk-mono uppercase shrink-0">
                       Bagian {sub.label}
                     </span>
-                    <div className="text-xs text-slate-600 leading-relaxed">
+                    <div className="text-[13px] text-[var(--jk-muted)] leading-relaxed">
                       <LatexText text={sub.prompt} />
                     </div>
                   </div>
 
-                  {fileAns && (
-                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 text-xs">
-                      <span className="font-semibold text-slate-700 min-w-[136px] shrink-0">
-                        Jawaban File Soal :
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px]">
+                    {fileAns && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[var(--jk-muted)]">
+                          Kunci file:
+                        </span>
+                        <span className="font-semibold text-[var(--jk-ink)] bg-[var(--jk-sunken)] px-2 py-0.5 rounded-lg border border-[var(--jk-line)]">
+                          <LatexText text={fileAns} />
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-[var(--jk-green)]">
+                        Jawaban AI:
                       </span>
-                      <span className="font-semibold text-slate-900 bg-slate-50 px-2 py-0.5 rounded border border-slate-200/80 inline-block w-fit">
-                        <LatexText text={fileAns} />
+                      <span className="font-semibold text-[var(--jk-green)] bg-[var(--jk-green-soft)] px-2 py-0.5 rounded-lg">
+                        {aiAns ? <LatexText text={aiAns} /> : '-'}
                       </span>
                     </div>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 text-xs">
-                    <span className="font-semibold text-emerald-700 min-w-[136px] shrink-0">
-                      Jawaban AI :
-                    </span>
-                    <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 inline-block w-fit">
-                      {aiAns ? <LatexText text={aiAns} /> : '-'}
-                    </span>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 text-xs">
-                    <span className="font-semibold text-slate-700 block mb-1">
-                      Pembahasan AI ({sub.label}) :
+                  <div className="pt-2.5 border-t border-[var(--jk-line)] text-[13px]">
+                    <span className="text-[12px] font-semibold text-[var(--jk-muted)] block mb-1">
+                      Pembahasan ({sub.label})
                     </span>
-                    <div className="text-slate-600 leading-relaxed whitespace-pre-line">
+                    <div className="text-[var(--jk-ink-2)] leading-relaxed whitespace-pre-line">
                       <LatexText
-                        text={sub.ai_explanation || 'Pembahasan tidak tersedia.'}
+                        text={
+                          sub.ai_explanation || 'Pembahasan tidak tersedia.'
+                        }
                       />
                     </div>
                   </div>
@@ -131,29 +135,14 @@ export function AnswerComparisonBox({
   const aiAnswerFormatted = formatAnswerDisplay(question.ai_answer);
 
   return (
-    <div className="mt-5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-4 text-sm space-y-2.5">
-      <div className="flex flex-col sm:flex-row sm:items-baseline gap-1">
-        <span className="font-semibold text-slate-700 min-w-[148px] shrink-0">
-          Jawaban File Soal :
-        </span>
-        {fileAnswerFormatted ? (
-          <span className="font-semibold text-slate-900 bg-white px-2.5 py-0.5 rounded-md border border-slate-200/80 inline-block w-fit">
-            <LatexText text={fileAnswerFormatted} />
-          </span>
-        ) : (
-          <span className="text-slate-400 italic">
-            Tidak tersedia di file soal
-          </span>
-        )}
-      </div>
-
+    <div className="mt-5 rounded-2xl border border-[var(--jk-line)] bg-[var(--jk-sunken)] p-4 sm:p-5 text-[13.5px] space-y-3 jk-fade-in">
       {isLoading ? (
-        <div className="pt-2.5 border-t border-slate-200/70 flex items-center gap-2 text-xs text-[#1D63FF] py-2">
+        <div className="flex items-center gap-2 text-[13px] text-[var(--jk-brand-ink)] py-2">
           <Loader2 className="w-4 h-4 animate-spin shrink-0" />
           <span>AI sedang mengerjakan &amp; menyusun pembahasan soal ini...</span>
         </div>
       ) : error ? (
-        <div className="pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-red-600 py-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--jk-red)] py-1">
           <div className="flex items-center gap-1.5">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -162,33 +151,50 @@ export function AnswerComparisonBox({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 hover:bg-red-50 font-medium transition cursor-pointer"
+              className="jk-btn jk-btn-outline jk-btn-sm !h-8"
             >
-              <RefreshCw className="w-3 h-3" />
+              <RefreshCw className="w-3.5 h-3.5" />
               <span>Coba Lagi</span>
             </button>
           )}
         </div>
       ) : (
         <>
-          <div className="flex flex-col sm:flex-row sm:items-baseline gap-1">
-            <span className="font-semibold text-emerald-700 min-w-[148px] shrink-0">
-              Jawaban AI :
-            </span>
-            <span className="font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200/80 inline-block w-fit">
-              {aiAnswerFormatted ? (
-                <LatexText text={aiAnswerFormatted} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-3 border-b border-[var(--jk-line)]">
+            <div className="flex items-center gap-2">
+              <span className="text-[12.5px] text-[var(--jk-muted)]">
+                Kunci file:
+              </span>
+              {fileAnswerFormatted ? (
+                <span className="font-semibold text-[var(--jk-ink)] bg-[var(--jk-surface)] px-2.5 py-0.5 rounded-lg border border-[var(--jk-line)]">
+                  <LatexText text={fileAnswerFormatted} />
+                </span>
               ) : (
-                '-'
+                <span className="text-[12.5px] text-[var(--jk-faint)] italic">
+                  Tidak tersedia
+                </span>
               )}
-            </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[12.5px] font-medium text-[var(--jk-green)]">
+                Jawaban AI:
+              </span>
+              <span className="font-semibold text-[var(--jk-green)] bg-[var(--jk-green-soft)] px-2.5 py-0.5 rounded-lg">
+                {aiAnswerFormatted ? (
+                  <LatexText text={aiAnswerFormatted} />
+                ) : (
+                  '-'
+                )}
+              </span>
+            </div>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-200/70">
-            <span className="font-semibold text-slate-700 block mb-1">
-              Pembahasan AI :
+          <div className="space-y-1">
+            <span className="text-[12px] font-semibold text-[var(--jk-muted)] block">
+              Pembahasan
             </span>
-            <div className="text-slate-600 leading-relaxed whitespace-pre-line">
+            <div className="text-[13.5px] text-[var(--jk-ink-2)] leading-[1.7] whitespace-pre-line">
               <LatexText
                 text={question.ai_explanation || 'Pembahasan tidak tersedia.'}
               />
