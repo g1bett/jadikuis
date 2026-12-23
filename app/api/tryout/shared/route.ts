@@ -5,12 +5,25 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { normalizeShareCode } from '@/lib/server/share-code';
 import { ensureUserProfile } from '@/lib/server/profile';
 import { fetchTryoutMetaByShareCode } from '@/lib/server/tryout-summary';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitErrorResponse,
+} from '@/lib/server/rate-limit';
+import { logError, logWarn } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
+
+interface ClaimShareRow {
+  status: 'not_found' | 'owner' | 'already_shared' | 'full' | 'claimed';
+  shared_count: number;
+  max_shared_users: number;
+}
 
 function capacityFullError(maxSharedUsers: number) {
   return jsonError(
@@ -21,13 +34,43 @@ function capacityFullError(maxSharedUsers: number) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   // 1. Auth
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
   }
 
-  // 2. Validate input
+  // 2. Two independent rate limits:
+  //    - Strict per-user bucket (immune to X-Forwarded-For spoofing)
+  //    - Per-IP bucket (throttles multi-account brute-force from one network)
+  const clientIp = getClientIp(request);
+  const [userRl, ipRl] = await Promise.all([
+    checkRateLimit(`tryout:shared:user:${user.id}`, {
+      limit: 15,
+      windowMs: 60_000,
+    }),
+    checkRateLimit(`tryout:shared:ip:${clientIp}`, {
+      limit: 30,
+      windowMs: 60_000,
+    }),
+  ]);
+  if (!userRl.allowed) {
+    return rateLimitErrorResponse(
+      userRl,
+      'Terlalu banyak percobaan pencarian kode tryout. Silakan tunggu sebentar.'
+    );
+  }
+  if (!ipRl.allowed) {
+    return rateLimitErrorResponse(
+      ipRl,
+      'Terlalu banyak percobaan pencarian kode tryout dari jaringan ini. Silakan tunggu sebentar.'
+    );
+  }
+
+  // 3. Validate input
   const body = await readJsonBody(request);
   const shareCode = normalizeShareCode(isRecord(body) ? body.shareCode : null);
   if (!shareCode) {
@@ -36,12 +79,12 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  // 3. Server-side share_code lookup without transferring full `questions` JSONB
+  // 4. Server-side share_code lookup without transferring full `questions` JSONB
   const { tryout, error: lookupError } =
     await fetchTryoutMetaByShareCode(shareCode);
 
   if (lookupError) {
-    console.error('[shared] lookup failed:', lookupError);
+    logError('api/tryout/shared', 'lookup failed', lookupError);
     return jsonError('Gagal mencari tryout. Silakan coba lagi.', 500);
   }
   if (!tryout) {
@@ -49,6 +92,49 @@ export async function POST(request: NextRequest) {
   }
 
   const isOwner = tryout.user_id === user.id;
+
+  // Ensure profile exists before claiming share (FK tryout_shares.user_id -> profiles.id)
+  if (!isOwner) {
+    await ensureUserProfile(admin, user);
+  }
+
+  // 5. Preferred path: atomic Postgres RPC with row-level lock (`FOR UPDATE`)
+  const { data: rpcRows, error: rpcError } = await admin.rpc(
+    'claim_tryout_share',
+    {
+      p_tryout_id: tryout.id,
+      p_user_id: user.id,
+    }
+  );
+
+  if (!rpcError && Array.isArray(rpcRows) && rpcRows.length > 0) {
+    const row = rpcRows[0] as ClaimShareRow;
+    if (row.status === 'not_found') {
+      return jsonError('Kode tryout tidak ditemukan.', 404);
+    }
+    if (row.status === 'full') {
+      return capacityFullError(row.max_shared_users);
+    }
+    return NextResponse.json({
+      id: tryout.id,
+      title: tryout.title,
+      share_code: tryout.share_code,
+      questionCount: tryout.questionCount,
+      max_shared_users: row.max_shared_users,
+      sharedCount: row.shared_count,
+      created_at: tryout.created_at,
+      isOwner: row.status === 'owner',
+    });
+  }
+
+  // Fallback path if `claim_tryout_share` RPC migration hasn't been applied yet
+  if (rpcError) {
+    logWarn(
+      'api/tryout/shared',
+      'claim_tryout_share RPC unavailable, using fallback',
+      { code: rpcError.code, message: rpcError.message }
+    );
+  }
 
   if (isOwner) {
     const { count: sharedCount } = await admin
@@ -68,13 +154,10 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // 4. Non-owner: ensure profile, check existing share, and count current shares in PARALLEL
   const [
-    ,
     { data: existingShare, error: existingError },
     { count: initialCount, error: countError },
   ] = await Promise.all([
-    ensureUserProfile(admin, user),
     admin
       .from('tryout_shares')
       .select('id')
@@ -87,12 +170,8 @@ export async function POST(request: NextRequest) {
       .eq('tryout_id', tryout.id),
   ]);
 
-  if (existingError) {
-    console.error('[shared] share lookup failed:', existingError);
-    return jsonError('Gagal memverifikasi akses tryout.', 500);
-  }
-  if (countError) {
-    console.error('[shared] count failed:', countError);
+  if (existingError || countError) {
+    logError('api/tryout/shared', 'fallback verification failed', existingError ?? countError);
     return jsonError('Gagal memverifikasi kapasitas tryout.', 500);
   }
 
@@ -110,7 +189,7 @@ export async function POST(request: NextRequest) {
       .single<{ id: string }>();
 
     if (insertError && insertError.code !== '23505') {
-      console.error('[shared] insert share failed:', insertError);
+      logError('api/tryout/shared', 'insert share failed', insertError);
       return jsonError('Gagal menyimpan akses tryout.', 500);
     }
 
@@ -124,7 +203,6 @@ export async function POST(request: NextRequest) {
         .limit(tryout.max_shared_users);
 
       if (allowedError) {
-        console.error('[shared] race-guard check failed:', allowedError);
         finalSharedCount += 1;
       } else if (!allowedRows.some((row) => row.id === inserted.id)) {
         await admin.from('tryout_shares').delete().eq('id', inserted.id);

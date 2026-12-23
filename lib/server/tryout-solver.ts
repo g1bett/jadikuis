@@ -2,6 +2,7 @@ import type { Part } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OptionKey, Question } from '@/types/examify';
 import { GEMINI_MODEL, getGeminiClient } from '@/lib/server/gemini';
+import { isTrustedStorageImageUrl } from '@/lib/server/storage';
 import {
   SOLVE_RESPONSE_SCHEMA,
   SOLVE_SYSTEM_PROMPT,
@@ -58,8 +59,14 @@ function formatQuestionsForSolver(batch: Question[]): string {
 const OPTION_KEYS: readonly OptionKey[] = ['A', 'B', 'C', 'D', 'E'];
 
 async function fetchImageAsInlinePart(url: string): Promise<Part | null> {
+  if (!isTrustedStorageImageUrl(url)) {
+    return null;
+  }
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
     if (!res.ok) return null;
     const contentType = res.headers.get('content-type') || 'image/png';
     if (!contentType.startsWith('image/')) return null;

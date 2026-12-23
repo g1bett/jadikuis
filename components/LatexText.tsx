@@ -1,14 +1,17 @@
 import React from 'react';
 import katex from 'katex';
+import 'katex/contrib/mhchem';
+import {
+  KATEX_MACROS,
+  normalizeLatexText,
+  parseLatexSegments,
+  repairKatexExpressionOnError,
+  sanitizeKatexExpression,
+} from '@/lib/latex';
 
 interface LatexTextProps {
   text: string;
   className?: string;
-}
-
-interface TextSegment {
-  type: 'text' | 'inline' | 'block';
-  content: string;
 }
 
 type CellAlign = 'left' | 'center' | 'right';
@@ -23,107 +26,147 @@ type ContentBlock =
   | { type: 'text'; content: string }
   | { type: 'table'; table: ParsedTable };
 
-/**
- * Splits a string into plain text, inline math ($...$), and block math ($$...$$).
- * Never throws on unclosed or malformed delimiters.
- */
-function parseLatexSegments(input: string): TextSegment[] {
-  const segments: TextSegment[] = [];
-  // Match $$...$$ (multiline) or $...$ (single-line, non-empty, not starting/ending with space around single $)
-  const regex = /(\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\])+(?<!\s)\$)/g;
-
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(input)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push({
-        type: 'text',
-        content: input.slice(lastIndex, match.index),
-      });
-    }
-
-    const token = match[0];
-    if (token.startsWith('$$') && token.endsWith('$$')) {
-      segments.push({
-        type: 'block',
-        content: token.slice(2, -2).trim(),
-      });
-    } else if (token.startsWith('$') && token.endsWith('$')) {
-      segments.push({
-        type: 'inline',
-        content: token.slice(1, -1).trim(),
-      });
-    }
-
-    lastIndex = match.index + token.length;
-  }
-
-  if (lastIndex < input.length) {
-    segments.push({
-      type: 'text',
-      content: input.slice(lastIndex),
-    });
-  }
-
-  return segments;
-}
-
-const MAX_KATEX_CACHE_ENTRIES = 500;
+const MAX_KATEX_CACHE_ENTRIES = 1000;
 const katexHtmlCache = new Map<string, string>();
 
-function renderKatexSafe(expression: string, displayMode: boolean): string {
+function setCachedHtml(key: string, html: string) {
+  if (katexHtmlCache.size >= MAX_KATEX_CACHE_ENTRIES) {
+    const oldestKey = katexHtmlCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      katexHtmlCache.delete(oldestKey);
+    }
+  }
+  katexHtmlCache.set(key, html);
+}
+
+/**
+ * Renders a LaTeX math expression to HTML via KaTeX with:
+ * 1. Deterministic pre-sanitization (escaping `%`, converting unsupported environments, Unicode math)
+ * 2. Automatic structural error recovery (unbalanced `\left`/`\right`, unmatched braces, inline `\tag`)
+ * 3. Safe non-throwing fallback so malformed AI math never breaks the UI.
+ */
+function renderKatexSafe(rawExpression: string, rawDisplayMode: boolean): string {
+  const { expression, displayMode } = sanitizeKatexExpression(
+    rawExpression,
+    rawDisplayMode
+  );
+  if (!expression) return '';
+
   const cacheKey = `${displayMode ? 'B' : 'I'}:${expression}`;
   const cached = katexHtmlCache.get(cacheKey);
   if (cached !== undefined) {
     return cached;
   }
 
+  const baseOptions = {
+    displayMode,
+    strict: false as const,
+    trust: false,
+    macros: { ...KATEX_MACROS },
+  };
+
   try {
     const rendered = katex.renderToString(expression, {
-      displayMode,
-      throwOnError: false,
-      strict: false,
-      trust: false,
+      ...baseOptions,
+      throwOnError: true,
     });
-    if (katexHtmlCache.size >= MAX_KATEX_CACHE_ENTRIES) {
-      const oldestKey = katexHtmlCache.keys().next().value;
-      if (oldestKey !== undefined) {
-        katexHtmlCache.delete(oldestKey);
-      }
-    }
-    katexHtmlCache.set(cacheKey, rendered);
+    setCachedHtml(cacheKey, rendered);
     return rendered;
   } catch {
-    return expression;
+    const repaired = repairKatexExpressionOnError(expression, displayMode);
+    if (repaired && repaired !== expression) {
+      try {
+        const rendered = katex.renderToString(repaired, {
+          ...baseOptions,
+          throwOnError: true,
+        });
+        setCachedHtml(cacheKey, rendered);
+        return rendered;
+      } catch {
+        // Fall through to graceful non-throwing render below
+      }
+    }
+
+    try {
+      const rendered = katex.renderToString(repaired || expression, {
+        ...baseOptions,
+        throwOnError: false,
+        errorColor: '#dc2626',
+      });
+      setCachedHtml(cacheKey, rendered);
+      return rendered;
+    } catch {
+      return expression;
+    }
   }
 }
 
 /**
- * Splits a Markdown table row into cells while ignoring `|` inside `$ ... $` math
- * (e.g. `$|x|$`) or escaped `\|`.
+ * Splits a Markdown table row into cells while ignoring `|` inside `$ ... $`,
+ * `$$ ... $$`, `\( ... \)`, `\[ ... \]` math expressions or escaped `\|`.
  */
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim();
   const stripped = trimmed.replace(/^\|/, '').replace(/\|$/, '');
   const cells: string[] = [];
   let current = '';
-  let inMath = false;
+  let mathMode: null | '$' | '$$' | '\\(' | '\\[' = null;
 
   for (let i = 0; i < stripped.length; i++) {
     const ch = stripped[i];
+    const next = i + 1 < stripped.length ? stripped[i + 1] : '';
     const prev = i > 0 ? stripped[i - 1] : '';
 
-    if (ch === '$' && prev !== '\\') {
-      inMath = !inMath;
-      current += ch;
-      continue;
-    }
-
-    if (ch === '|' && !inMath && prev !== '\\') {
-      cells.push(current.trim());
-      current = '';
-      continue;
+    if (mathMode === null) {
+      if (ch === '$' && prev !== '\\') {
+        if (next === '$') {
+          mathMode = '$$';
+          current += '$$';
+          i++;
+          continue;
+        }
+        mathMode = '$';
+        current += '$';
+        continue;
+      }
+      if (ch === '\\' && (next === '(' || next === '[') && prev !== '\\') {
+        mathMode = next === '(' ? '\\(' : '\\[';
+        current += ch + next;
+        i++;
+        continue;
+      }
+      if (ch === '|' && prev !== '\\') {
+        cells.push(current.trim());
+        current = '';
+        continue;
+      }
+    } else if (mathMode === '$$') {
+      if (ch === '$' && next === '$' && prev !== '\\') {
+        mathMode = null;
+        current += '$$';
+        i++;
+        continue;
+      }
+    } else if (mathMode === '$') {
+      if (ch === '$' && prev !== '\\') {
+        mathMode = null;
+        current += '$';
+        continue;
+      }
+    } else if (mathMode === '\\(') {
+      if (ch === '\\' && next === ')' && prev !== '\\') {
+        mathMode = null;
+        current += '\\)';
+        i++;
+        continue;
+      }
+    } else if (mathMode === '\\[') {
+      if (ch === '\\' && next === ']' && prev !== '\\') {
+        mathMode = null;
+        current += '\\]';
+        i++;
+        continue;
+      }
     }
 
     current += ch;
@@ -159,7 +202,9 @@ function parseTabularBlock(
   startIdx: number
 ): { table: ParsedTable; nextIdx: number } | null {
   const startLine = lines[startIdx].trim();
-  const beginMatch = startLine.match(/^\\begin\{tabular\}\{([^}]*)\}(.*)$/);
+  const beginMatch = startLine.match(
+    /^\\begin\{tabular\}(?:\[[^\]]*\])?\{([^}]*)\}(.*)$/
+  );
   if (!beginMatch) return null;
 
   const colSpec = beginMatch[1];
@@ -229,18 +274,23 @@ function parseTabularBlock(
   };
 }
 
-function parseBlocks(input: string): ContentBlock[] {
+function parseBlocks(rawInput: string): ContentBlock[] {
+  const input = normalizeLatexText(rawInput);
+
   if (!input.includes('|') && !input.includes('\\begin{tabular}')) {
     return [{ type: 'text', content: input }];
   }
 
-  const lines = input.replace(/\r\n/g, '\n').split('\n');
+  const lines = input.split('\n');
   const blocks: ContentBlock[] = [];
   let textBuffer: string[] = [];
 
   const flushText = (trimTrailingBlank = false) => {
     if (trimTrailingBlank) {
-      while (textBuffer.length > 0 && textBuffer[textBuffer.length - 1].trim() === '') {
+      while (
+        textBuffer.length > 0 &&
+        textBuffer[textBuffer.length - 1].trim() === ''
+      ) {
         textBuffer.pop();
       }
     }
@@ -286,7 +336,11 @@ function parseBlocks(input: string): ContentBlock[] {
 
         const rows: string[][] = [];
         i += 2; // Skip header & separator lines
-        while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) {
+        while (
+          i < lines.length &&
+          lines[i].trim() !== '' &&
+          lines[i].includes('|')
+        ) {
           const rowCells = splitTableRow(lines[i]);
           rows.push(
             Array.from({ length: colCount }, (_, idx) => rowCells[idx] ?? '')
@@ -333,7 +387,7 @@ function renderLatexInline(content: string): React.ReactNode {
       return (
         <span
           key={index}
-          className="block my-2 overflow-x-auto"
+          className="katex-block block my-2 overflow-x-auto overflow-y-hidden py-1 whitespace-normal"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       );
@@ -342,7 +396,7 @@ function renderLatexInline(content: string): React.ReactNode {
     return (
       <span
         key={index}
-        className="inline-block align-baseline"
+        className="katex-inline whitespace-normal"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -357,9 +411,10 @@ function alignClass(align: CellAlign): string {
 
 export function hasEmbeddedTable(text: string): boolean {
   if (!text) return false;
-  if (text.includes('\\begin{tabular}')) return true;
-  if (!text.includes('|')) return false;
-  return parseBlocks(text).some((b) => b.type === 'table');
+  const normalized = normalizeLatexText(text);
+  if (normalized.includes('\\begin{tabular}')) return true;
+  if (!normalized.includes('|')) return false;
+  return parseBlocks(normalized).some((b) => b.type === 'table');
 }
 
 function LatexTextInner({ text, className = '' }: LatexTextProps) {
@@ -369,7 +424,11 @@ function LatexTextInner({ text, className = '' }: LatexTextProps) {
   const hasTable = blocks.some((b) => b.type === 'table');
 
   if (!hasTable) {
-    return <span className={className}>{renderLatexInline(text)}</span>;
+    return (
+      <span className={className}>
+        {renderLatexInline(blocks[0]?.type === 'text' ? blocks[0].content : text)}
+      </span>
+    );
   }
 
   return (

@@ -38,6 +38,7 @@ interface CbtEngineProps {
   durationMinutes?: number;
   isOwner: boolean;
   userId?: string;
+  initialSolvedNumbers?: number[];
 }
 
 interface CbtDraft {
@@ -380,6 +381,7 @@ export function CbtEngine({
   durationMinutes = 15,
   isOwner,
   userId,
+  initialSolvedNumbers,
 }: CbtEngineProps) {
   const router = useRouter();
   const backHref = isOwner ? '/dashboard/my-tryout' : '/dashboard/shared';
@@ -444,11 +446,12 @@ export function CbtEngine({
   });
   const bgSolveAbortRef = useRef<AbortController | null>(null);
   const solvedNumbersRef = useRef<Set<number>>(
-    new Set(
-      (Array.isArray(tryout.questions) ? tryout.questions : [])
+    new Set([
+      ...(initialSolvedNumbers ?? []),
+      ...(Array.isArray(tryout.questions) ? tryout.questions : [])
         .filter((q) => !questionNeedsSolution(q))
-        .map((q) => q.number)
-    )
+        .map((q) => q.number),
+    ])
   );
   const submitSessionRef = useRef<() => Promise<void>>(async () => {});
 

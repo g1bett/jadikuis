@@ -6,15 +6,28 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:expand-share:${user.id}`, {
+    limit: 15,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   const body = await readJsonBody(request);

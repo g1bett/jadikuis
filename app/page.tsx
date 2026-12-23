@@ -99,6 +99,26 @@ export default function LandingPage() {
           })}
         </div>
       </main>
+
+      <footer className="w-full border-t border-slate-200/70 bg-white/80">
+        <div className="max-w-5xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <p>© {new Date().getFullYear()} JadiKuis. Semua hak dilindungi.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/terms" className="hover:text-slate-900 transition">
+              Syarat &amp; Ketentuan
+            </Link>
+            <Link href="/privacy" className="hover:text-slate-900 transition">
+              Kebijakan Privasi
+            </Link>
+            <a
+              href={`mailto:${process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@jadikuis.id'}`}
+              className="hover:text-slate-900 transition"
+            >
+              Bantuan
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

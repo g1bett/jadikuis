@@ -7,9 +7,12 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureQuestionsSolvedAndCached } from '@/lib/server/tryout-solver';
 import { needsAiSolution } from '@/lib/server/tryout-ai';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
+import { logError } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -17,9 +20,20 @@ export const maxDuration = 60;
 const MAX_NUMBERS_PER_REQUEST = 30;
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:solve:${user.id}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   const body = await readJsonBody(request);
@@ -111,7 +125,7 @@ export async function POST(request: NextRequest) {
       solvedCount,
     });
   } catch (error) {
-    console.error('[solve] Gemini solver failed:', error);
+    logError('api/tryout/solve', 'Gemini solver failed', error, { tryoutId });
     return jsonError(
       'AI gagal menyusun pembahasan soal ini. Silakan coba lagi.',
       502

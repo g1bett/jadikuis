@@ -1,14 +1,15 @@
 import mammoth from 'mammoth';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { uploadQuestionImage } from '@/lib/server/storage';
+import {
+  detectImageMimeFromMagicBytes,
+  hasZipMagicBytes,
+  uploadQuestionImage,
+} from '@/lib/server/storage';
 
-const ALLOWED_DOCX_IMAGE_MIMES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'image/webp',
-  'image/gif',
-]);
+const MAX_DOCX_IMAGES = 40;
+const MAX_SINGLE_DOCX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB per image
+const MAX_TOTAL_DOCX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB total decompressed media
+const MAX_DOCX_TEXT_CHARS = 200_000;
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -28,7 +29,10 @@ function htmlToStructuredText(html: string): string {
   return decodeHtmlEntities(
     html
       // Preserve image placeholder markers emitted by our convertImage handler
-      .replace(/<img[^>]*data-examify-url="([^"]+)"[^>]*\/?>/gi, '\n[IMAGE_URL: $1]\n')
+      .replace(
+        /<img[^>]*data-examify-url="([^"]+)"[^>]*\/?>/gi,
+        '\n[IMAGE_URL: $1]\n'
+      )
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(p|div|h[1-6]|tr|li|blockquote)>/gi, '\n')
       .replace(/<\/(td|th)>/gi, ' | ')
@@ -42,40 +46,64 @@ function htmlToStructuredText(html: string): string {
 }
 
 /**
- * Extracts text from a `.docx` file while uploading embedded Word images
- * (`word/media/*`) to Supabase Storage and injecting `[IMAGE_URL: https://...]`
- * placeholders inline so Gemini can bind them to `image_url` / `option_images`.
+ * Extracts text from a `.docx` file while safely uploading embedded Word images
+ * (`word/media/*`) to Supabase Storage (verifying magic bytes & enforcing strict
+ * ZIP-decompression quotas) and returning `uploadedUrls` for rollback cleanup.
  */
 export async function extractDocxWithImages(
   admin: SupabaseClient,
   userId: string,
   buffer: Buffer
-): Promise<{ text: string; uploadedImageCount: number }> {
+): Promise<{
+  text: string;
+  uploadedImageCount: number;
+  uploadedUrls: string[];
+}> {
+  if (!hasZipMagicBytes(buffer)) {
+    throw new Error('Invalid DOCX archive signature.');
+  }
+
   let uploadedImageCount = 0;
+  let totalImageBytes = 0;
+  const uploadedUrls: string[] = [];
   const folderPrefix = `docx/${userId}`;
 
   const result = await mammoth.convertToHtml(
     { buffer },
     {
       convertImage: mammoth.images.imgElement(async (image) => {
-        const contentType = (image.contentType || 'image/png').toLowerCase();
-        if (!ALLOWED_DOCX_IMAGE_MIMES.has(contentType)) {
+        if (
+          uploadedImageCount >= MAX_DOCX_IMAGES ||
+          totalImageBytes >= MAX_TOTAL_DOCX_IMAGE_BYTES
+        ) {
           return { src: '' };
         }
+
         try {
           const imgBuffer = await image.readAsBuffer();
-          if (!imgBuffer || imgBuffer.length === 0) {
+          if (
+            !imgBuffer ||
+            imgBuffer.length === 0 ||
+            imgBuffer.length > MAX_SINGLE_DOCX_IMAGE_BYTES ||
+            totalImageBytes + imgBuffer.length > MAX_TOTAL_DOCX_IMAGE_BYTES
+          ) {
             return { src: '' };
           }
-          const normalizedMime =
-            contentType === 'image/jpg' ? 'image/jpeg' : contentType;
+
+          const detectedMime = detectImageMimeFromMagicBytes(imgBuffer);
+          if (!detectedMime) {
+            return { src: '' };
+          }
+
+          totalImageBytes += imgBuffer.length;
           const publicUrl = await uploadQuestionImage(
             admin,
             imgBuffer,
-            normalizedMime,
+            detectedMime,
             folderPrefix
           );
           uploadedImageCount += 1;
+          uploadedUrls.push(publicUrl);
           return {
             src: publicUrl,
             'data-examify-url': publicUrl,
@@ -88,6 +116,6 @@ export async function extractDocxWithImages(
     }
   );
 
-  const text = htmlToStructuredText(result.value);
-  return { text, uploadedImageCount };
+  const text = htmlToStructuredText(result.value).slice(0, MAX_DOCX_TEXT_CHARS);
+  return { text, uploadedImageCount, uploadedUrls };
 }

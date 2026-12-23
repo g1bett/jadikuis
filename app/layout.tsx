@@ -20,10 +20,50 @@ function getSupabaseOrigin(): string | null {
   }
 }
 
+function getAppUrl(): URL {
+  const raw = process.env.NEXT_PUBLIC_APP_URL || "https://jadikuis.id";
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL("https://jadikuis.id");
+  }
+}
+
 export const metadata: Metadata = {
-  title: "JadiKuis",
+  metadataBase: getAppUrl(),
+  title: {
+    default: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    template: "%s | JadiKuis",
+  },
   description:
     "Ubah foto kertas & dokumen soal menjadi kuis dan simulasi tryout CBT interaktif berbasis AI dalam hitungan detik.",
+  keywords: [
+    "tryout online",
+    "CBT AI",
+    "latihan soal UTBK",
+    "SNBT",
+    "kuis AI",
+    "pembahasan soal otomatis",
+    "JadiKuis",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    siteName: "JadiKuis",
+    title: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    description:
+      "Unggah foto kertas soal, PDF, atau DOCX dan ubah menjadi simulasi tryout CBT lengkap dengan koreksi & pembahasan AI.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "JadiKuis — Simulasi Tryout CBT & Pembahasan AI",
+    description:
+      "Ubah foto & dokumen soal menjadi simulasi tryout CBT interaktif berbasis AI dalam hitungan detik.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

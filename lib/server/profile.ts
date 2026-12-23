@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { isDisposableEmail } from '@/lib/disposable-emails';
 import type { Profile } from '@/types/examify';
 
 function extractUserMetadata(user: User): {
@@ -68,14 +69,17 @@ export async function ensureUserProfile(
     };
   }
 
+  const cleanEmail = user.email ?? '';
+  const initialCredits = isDisposableEmail(cleanEmail) ? 0 : 2;
+
   const { data: inserted, error: upsertError } = await admin
     .from('profiles')
     .upsert(
       {
         id: user.id,
-        email: user.email ?? '',
+        email: cleanEmail,
         full_name: metadataFullName,
-        credits: 2,
+        credits: initialCredits,
       },
       { onConflict: 'id', ignoreDuplicates: true }
     )
@@ -145,7 +149,7 @@ export const getCachedProfile = cache(async (user: User): Promise<Profile> => {
     email: user.email ?? '',
     full_name: metadataFullName || null,
     avatar_url: metadataAvatar,
-    credits: 2,
+    credits: 0,
     created_at: user.created_at,
   };
 });

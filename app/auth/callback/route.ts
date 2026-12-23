@@ -8,13 +8,20 @@ function getSafeNextPath(rawNext: string | null): string {
   return '/dashboard/home';
 }
 
-function getRedirectBaseUrl(request: NextRequest, origin: string): string {
-  const forwardedHost = request.headers.get('x-forwarded-host');
-  const isLocalEnv = process.env.NODE_ENV === 'development';
-
-  if (!isLocalEnv && forwardedHost) {
-    const forwardedProto = request.headers.get('x-forwarded-proto') || 'https';
-    return `${forwardedProto}://${forwardedHost}`;
+/**
+ * Resolves the canonical redirect origin without trusting spoofable
+ * `x-forwarded-host` headers (prevents Open Redirect / Host Header Injection).
+ */
+function getRedirectBaseUrl(origin: string): string {
+  if (process.env.NODE_ENV === 'production') {
+    const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configuredUrl) {
+      try {
+        return new URL(configuredUrl).origin;
+      } catch {
+        // Fall back to request URL origin if misconfigured
+      }
+    }
   }
   return origin;
 }
@@ -24,7 +31,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code');
   const oauthError = searchParams.get('error');
   const nextPath = getSafeNextPath(searchParams.get('next'));
-  const baseUrl = getRedirectBaseUrl(request, origin);
+  const baseUrl = getRedirectBaseUrl(origin);
 
   if (oauthError || !code) {
     const loginUrl = new URL('/login', baseUrl);

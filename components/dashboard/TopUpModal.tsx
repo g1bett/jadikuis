@@ -102,9 +102,20 @@ export function TopUpModal({
 
   if (!isOpen) return null;
 
-  const triggerCreditRefresh = () => {
+  const syncOrderStatus = async (orderId: string | undefined) => {
+    if (orderId) {
+      try {
+        await fetch('/api/payment/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId }),
+        });
+      } catch {
+        // Webhook & manual status check in Profile remain as fallback
+      }
+    }
     onPaymentSuccess?.();
-    // Follow-up refresh in case the Midtrans webhook settles shortly after popup closes
+    // Follow-up refresh in case settlement propagates shortly after popup closes
     setTimeout(() => {
       onPaymentSuccess?.();
     }, 2500);
@@ -130,6 +141,9 @@ export function TopUpModal({
         return;
       }
 
+      const orderId =
+        typeof data.orderId === 'string' ? data.orderId : undefined;
+
       if (snapReady && window.snap) {
         window.snap.pay(data.token as string, {
           onSuccess: () => {
@@ -137,15 +151,15 @@ export function TopUpModal({
               'Pembayaran berhasil! Kuota akan segera ditambahkan ke akunmu.',
               'success'
             );
-            triggerCreditRefresh();
+            void syncOrderStatus(orderId);
             onClose();
           },
           onPending: () => {
             showToast(
-              'Menunggu pembayaran. Kuota otomatis masuk setelah pembayaran dikonfirmasi.',
+              'Menunggu pembayaran. Kamu juga bisa cek statusnya kapan saja di halaman Profile.',
               'info'
             );
-            triggerCreditRefresh();
+            void syncOrderStatus(orderId);
             onClose();
           },
           onError: () => {

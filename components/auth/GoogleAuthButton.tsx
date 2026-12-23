@@ -111,7 +111,9 @@ export function GoogleAuthButton({
   const router = useRouter();
   const buttonContainerRef = useRef<HTMLDivElement | null>(null);
   const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
 

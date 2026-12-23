@@ -7,8 +7,12 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
+import { getMidtransSnapUrl } from '@/lib/server/midtrans';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
+import { logError } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 
@@ -39,18 +43,25 @@ function isQuotaPackageType(value: unknown): value is QuotaPackageType {
   return typeof value === 'string' && value in SERVER_PACKAGES;
 }
 
-function getMidtransSnapUrl(): string {
-  const isProd = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === 'true';
-  return isProd
-    ? 'https://app.midtrans.com/snap/v1/transactions'
-    : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
-}
-
 export async function POST(request: NextRequest) {
-  // 1. Auth
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
+  // 1. Auth & Rate Limit
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`payment:create:${user.id}`, {
+    limit: 10,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(
+      rl,
+      'Terlalu banyak permintaan transaksi dalam waktu singkat. Silakan tunggu beberapa menit.'
+    );
   }
 
   // 2. Validate packageType
@@ -155,7 +166,7 @@ export async function POST(request: NextRequest) {
       orderId,
     });
   } catch (error) {
-    console.error('[payment/create] Midtrans request failed:', error);
+    logError('api/payment/create', 'Midtrans request failed', error, { orderId });
     await admin
       .from('transactions')
       .update({ status: 'failed' })

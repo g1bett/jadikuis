@@ -6,11 +6,14 @@ import {
   getAuthenticatedUser,
   isRecord,
   jsonError,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import {
+  detectImageMimeFromMagicBytes,
   ensureQuestionImagesBucket,
   uploadQuestionImage,
 } from '@/lib/server/storage';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -71,9 +74,20 @@ function parseManifest(raw: unknown): CropManifestItem[] {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:upload-images:${user.id}`, {
+    limit: 20,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   let formData: FormData;
@@ -131,16 +145,17 @@ export async function POST(request: NextRequest) {
         if (!(fileEntry instanceof File) || fileEntry.size === 0) return null;
         if (fileEntry.size > MAX_SINGLE_CROP_BYTES) return null;
 
-        const mimeType = ALLOWED_IMAGE_TYPES.has(fileEntry.type)
-          ? fileEntry.type
-          : 'image/png';
-
         try {
           const buffer = Buffer.from(await fileEntry.arrayBuffer());
+          const detectedMime = detectImageMimeFromMagicBytes(buffer);
+          if (!detectedMime || !ALLOWED_IMAGE_TYPES.has(detectedMime)) {
+            return null;
+          }
+
           const url = await uploadQuestionImage(
             admin,
             buffer,
-            mimeType,
+            detectedMime,
             `tryouts/${tryout.id}`
           );
           return {

@@ -15,3 +15,16 @@ body {
   color: var(--foreground);
   font-family: var(--font-plus-jakarta), Arial, Helvetica, sans-serif;
 }
+
+/* KaTeX math rendering polish */
+.katex-block .katex-display {
+  margin: 0.25rem 0;
+}
+
+.katex-inline .katex {
+  font-size: 1.04em;
+}
+
+.katex-block .katex {
+  font-size: 1.08em;
+}

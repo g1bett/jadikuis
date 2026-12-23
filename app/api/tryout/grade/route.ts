@@ -13,10 +13,13 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { GEMINI_MODEL, getGeminiClient } from '@/lib/server/gemini';
 import { ensureUserProfile } from '@/lib/server/profile';
 import { ensureQuestionsSolvedAndCached } from '@/lib/server/tryout-solver';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
+import { logError } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -205,9 +208,20 @@ async function gradeShortAnswersWithAI(
 // ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:grade:${user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   const body = await readJsonBody(request);
@@ -263,7 +277,7 @@ export async function POST(request: NextRequest) {
     );
     questions = solved.questions;
   } catch (error) {
-    console.error('[grade] Stage 2 solver failed:', error);
+    logError('api/tryout/grade', 'Stage 2 solver failed', error, { tryoutId });
     return jsonError(
       'AI gagal menyiapkan kunci jawaban & pembahasan. Silakan kirim ulang.',
       502

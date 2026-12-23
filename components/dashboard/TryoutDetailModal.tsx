@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Copy,
   Edit3,
+  FileEdit,
   History,
   Loader2,
   Play,
@@ -16,7 +17,6 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
 import { formatDateId } from '@/lib/format';
 import type { TryoutWithMeta } from '@/types/examify';
 import { EnteringTryoutSkeleton } from '@/components/cbt/EnteringTryoutSkeleton';
@@ -94,20 +94,23 @@ export function TryoutDetailModal({
 
     setIsSavingRename(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from('tryouts')
-        .update({ title: trimmed })
-        .eq('id', tryout.id);
+      const res = await fetch(`/api/tryout/${tryout.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: trimmed }),
+      });
+      const data = await res.json().catch(() => null);
 
-      if (error) {
-        showToast('Gagal memperbarui nama tryout.', 'error');
+      if (!res.ok) {
+        showToast(data?.error || 'Gagal memperbarui nama tryout.', 'error');
         return;
       }
 
       onRenamed(tryout.id, trimmed);
       setIsRenaming(false);
       showToast('Nama tryout berhasil diperbarui.', 'success');
+    } catch {
+      showToast('Terjadi kesalahan jaringan. Silakan coba lagi.', 'error');
     } finally {
       setIsSavingRename(false);
     }
@@ -200,20 +203,21 @@ export function TryoutDetailModal({
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from('tryouts')
-        .delete()
-        .eq('id', tryout.id);
+      const res = await fetch(`/api/tryout/${tryout.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => null);
 
-      if (error) {
-        showToast('Gagal menghapus tryout.', 'error');
+      if (!res.ok) {
+        showToast(data?.error || 'Gagal menghapus tryout.', 'error');
         return;
       }
 
       onDeleted(tryout.id);
       onClose();
-      showToast('Paket tryout dihapus.', 'info');
+      showToast('Paket tryout & gambar terkait dihapus.', 'info');
+    } catch {
+      showToast('Terjadi kesalahan jaringan. Silakan coba lagi.', 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -451,13 +455,26 @@ export function TryoutDetailModal({
 
         {/* Footer Actions */}
         <div className="mt-5 pt-3 border-t border-slate-100 flex justify-between items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsRenaming(true)}
-            className="text-xs text-slate-500 hover:text-slate-800 transition"
-          >
-            Rename Tryout
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsRenaming(true)}
+              className="text-xs text-slate-500 hover:text-slate-800 transition cursor-pointer"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                router.push(`/tryout/${tryout.id}/edit`);
+              }}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#1D63FF] hover:text-blue-700 transition cursor-pointer"
+            >
+              <FileEdit className="w-3.5 h-3.5" />
+              <span>Edit Soal &amp; Kunci</span>
+            </button>
+          </div>
 
           {confirmDelete ? (
             <div className="flex items-center gap-2">

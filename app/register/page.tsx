@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
+import { isDisposableEmail } from '@/lib/disposable-emails';
 import { Logo } from '@/components/Logo';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 
@@ -23,6 +23,14 @@ export default function RegisterPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (isDisposableEmail(cleanEmail)) {
+      setErrorMsg(
+        'Email sementara (temp-mail) tidak diizinkan. Gunakan email pribadi atau institusi aktif.'
+      );
+      return;
+    }
+
     if (password.length < 6) {
       setErrorMsg('Password minimal 6 karakter.');
       return;
@@ -31,32 +39,28 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-          },
-        },
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: cleanEmail,
+          password,
+        }),
       });
+      const data = await res.json().catch(() => null);
 
-      if (error) {
-        if (error.message.toLowerCase().includes('already registered')) {
-          setErrorMsg('Email ini sudah terdaftar. Silakan masuk ke akun Anda.');
-        } else {
-          setErrorMsg(error.message);
-        }
+      if (!res.ok) {
+        setErrorMsg(data?.error || 'Pendaftaran gagal. Silakan coba lagi.');
         return;
       }
 
-      if (data.session) {
+      if (data?.hasSession) {
         router.push('/dashboard/home');
         router.refresh();
       } else {
         setSuccessMsg(
-          'Pendaftaran berhasil! Silakan cek email Anda untuk mengonfirmasi akun, lalu masuk untuk mengklaim 2 kuota gratis.'
+          'Pendaftaran berhasil! Silakan cek email Anda untuk mengonfirmasi akun, lalu masuk untuk mulai menggunakan JadiKuis.'
         );
       }
     } catch {
@@ -199,6 +203,18 @@ export default function RegisterPage() {
           >
             Masuk
           </Link>
+        </p>
+
+        <p className="mt-4 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+          Dengan mendaftar, kamu menyetujui{' '}
+          <Link href="/terms" className="underline hover:text-slate-600">
+            Syarat &amp; Ketentuan
+          </Link>{' '}
+          dan{' '}
+          <Link href="/privacy" className="underline hover:text-slate-600">
+            Kebijakan Privasi
+          </Link>
+          .
         </p>
       </div>
     </div>

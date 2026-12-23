@@ -12,6 +12,7 @@ import {
   getAuthenticatedUser,
   isRecord,
   jsonError,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
 import { GEMINI_MODEL, getGeminiClient } from '@/lib/server/gemini';
@@ -23,9 +24,15 @@ import {
 } from '@/lib/server/tryout-ai';
 import { extractDocxWithImages } from '@/lib/server/docx-extractor';
 import {
+  deleteQuestionImagesByUrls,
   deleteTryoutUpload,
+  detectImageMimeFromMagicBytes,
   downloadTryoutUpload,
+  hasPdfMagicBytes,
+  hasZipMagicBytes,
 } from '@/lib/server/storage';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
+import { logError } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -437,14 +444,28 @@ async function parseGenerateRequest(
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const wantsStream = (request.headers.get('accept') || '').includes(
     'text/event-stream'
   );
 
-  // 1. Auth
+  // 1. Auth & Rate Limit
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:generate:${user.id}`, {
+    limit: 10,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(
+      rl,
+      'Terlalu banyak permintaan pembuatan tryout. Tunggu beberapa saat lalu coba lagi.'
+    );
   }
 
   // 2. Parse & validate input (JSON with storagePath OR multipart/form-data)
@@ -541,8 +562,12 @@ export async function POST(request: NextRequest) {
       }
     | { ok: false; error: string; status: number }
   > => {
+    let docxUploadedUrls: string[] = [];
+    let succeeded = false;
     try {
       let fileBuffer: Buffer | null = null;
+      let effectiveUploadKind: UploadKind | null = uploadKind;
+
       if (storagePath) {
         onProgress('Mengunduh file dari penyimpanan...');
         fileBuffer = await downloadTryoutUpload(admin, storagePath);
@@ -554,11 +579,58 @@ export async function POST(request: NextRequest) {
         fileBuffer = Buffer.from(await file.arrayBuffer());
       }
 
+      // Verify binary magic bytes match declared upload kind
+      if (fileBuffer && effectiveUploadKind) {
+        if (
+          effectiveUploadKind.kind === 'pdf' &&
+          !hasPdfMagicBytes(fileBuffer)
+        ) {
+          await refundCredit();
+          return {
+            ok: false,
+            error:
+              'File PDF tidak valid atau rusak. Kuota Anda telah dikembalikan.',
+            status: 400,
+          };
+        }
+        if (
+          effectiveUploadKind.kind === 'docx' &&
+          !hasZipMagicBytes(fileBuffer)
+        ) {
+          await refundCredit();
+          return {
+            ok: false,
+            error:
+              'File DOCX tidak valid atau rusak. Kuota Anda telah dikembalikan.',
+            status: 400,
+          };
+        }
+        if (effectiveUploadKind.kind === 'image') {
+          const detectedImageMime = detectImageMimeFromMagicBytes(fileBuffer);
+          if (
+            !detectedImageMime ||
+            (detectedImageMime !== 'image/jpeg' &&
+              detectedImageMime !== 'image/png' &&
+              detectedImageMime !== 'image/webp')
+          ) {
+            await refundCredit();
+            return {
+              ok: false,
+              error:
+                'File gambar tidak valid. Gunakan JPG, PNG, atau WEBP asli. Kuota Anda telah dikembalikan.',
+              status: 400,
+            };
+          }
+          effectiveUploadKind = { kind: 'image', mimeType: detectedImageMime };
+        }
+      }
+
       let docxExtractedText = '';
-      if (fileBuffer && uploadKind?.kind === 'docx') {
+      if (fileBuffer && effectiveUploadKind?.kind === 'docx') {
         onProgress('Membaca dokumen Word & mengunggah gambar...');
-        const { text } = await extractDocxWithImages(admin, user.id, fileBuffer);
-        docxExtractedText = text;
+        const extracted = await extractDocxWithImages(admin, user.id, fileBuffer);
+        docxExtractedText = extracted.text;
+        docxUploadedUrls = extracted.uploadedUrls;
         if (!docxExtractedText && !rawText) {
           await refundCredit();
           return {
@@ -572,7 +644,7 @@ export async function POST(request: NextRequest) {
 
       const payload = await extractTryoutPipeline(
         fileBuffer,
-        uploadKind,
+        effectiveUploadKind,
         rawText,
         docxExtractedText,
         onProgress
@@ -629,6 +701,7 @@ export async function POST(request: NextRequest) {
         .eq('id', user.id)
         .single<{ credits: number }>();
 
+      succeeded = true;
       return {
         ok: true,
         tryout,
@@ -636,7 +709,9 @@ export async function POST(request: NextRequest) {
         pendingCrops: payload.pendingCrops ?? [],
       };
     } catch (error) {
-      console.error('[generate] Gemini extraction failed:', error);
+      logError('api/tryout/generate', 'Gemini extraction failed', error, {
+        userId: user.id,
+      });
       await refundCredit();
       return {
         ok: false,
@@ -647,6 +722,9 @@ export async function POST(request: NextRequest) {
     } finally {
       if (storagePath) {
         await deleteTryoutUpload(admin, storagePath);
+      }
+      if (!succeeded && docxUploadedUrls.length > 0) {
+        await deleteQuestionImagesByUrls(admin, docxUploadedUrls);
       }
     }
   };

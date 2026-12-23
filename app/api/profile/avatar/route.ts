@@ -1,26 +1,38 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
-import { getAuthenticatedUser, jsonError } from '@/lib/server/http';
+import {
+  getAuthenticatedUser,
+  jsonError,
+  verifySameOrigin,
+} from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
 import {
   deleteUserAvatarByUrl,
+  detectImageMimeFromMagicBytes,
   uploadUserAvatar,
 } from '@/lib/server/storage';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
+import { logError } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-]);
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`profile:avatar:${user.id}`, {
+    limit: 10,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   let formData: FormData;
@@ -43,10 +55,11 @@ export async function POST(request: NextRequest) {
     return jsonError('Ukuran foto maksimal 2 MB.', 400);
   }
 
-  const mimeType = (file.type || '').toLowerCase();
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const detectedMime = detectImageMimeFromMagicBytes(buffer);
+  if (!detectedMime) {
     return jsonError(
-      'Format foto tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.',
+      'File bukan gambar yang valid. Gunakan JPG, PNG, WEBP, atau GIF asli.',
       400
     );
   }
@@ -61,10 +74,9 @@ export async function POST(request: NextRequest) {
 
   let avatarUrl: string;
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    avatarUrl = await uploadUserAvatar(admin, user.id, buffer, mimeType);
+    avatarUrl = await uploadUserAvatar(admin, user.id, buffer, detectedMime);
   } catch (err) {
-    console.error('[api/profile/avatar] upload failed:', err);
+    logError('api/profile/avatar', 'upload failed', err, { userId: user.id });
     return jsonError('Gagal mengunggah foto profil. Silakan coba lagi.', 500);
   }
 
@@ -74,8 +86,14 @@ export async function POST(request: NextRequest) {
     .update({ avatar_url: avatarUrl })
     .eq('id', user.id);
 
-  if (dbUpdateError && dbUpdateError.code !== '42703' && dbUpdateError.code !== 'PGRST204') {
-    console.error('[api/profile/avatar] db update failed:', dbUpdateError);
+  if (
+    dbUpdateError &&
+    dbUpdateError.code !== '42703' &&
+    dbUpdateError.code !== 'PGRST204'
+  ) {
+    logError('api/profile/avatar', 'db update failed', dbUpdateError, {
+      userId: user.id,
+    });
     return jsonError('Gagal menyimpan URL foto profil.', 500);
   }
 
@@ -105,10 +123,21 @@ export async function POST(request: NextRequest) {
   });
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`profile:avatar:${user.id}`, {
+    limit: 10,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   const admin = createAdminClient();
@@ -124,8 +153,14 @@ export async function DELETE() {
     .update({ avatar_url: null })
     .eq('id', user.id);
 
-  if (dbUpdateError && dbUpdateError.code !== '42703' && dbUpdateError.code !== 'PGRST204') {
-    console.error('[api/profile/avatar] delete db update failed:', dbUpdateError);
+  if (
+    dbUpdateError &&
+    dbUpdateError.code !== '42703' &&
+    dbUpdateError.code !== 'PGRST204'
+  ) {
+    logError('api/profile/avatar', 'delete db update failed', dbUpdateError, {
+      userId: user.id,
+    });
     return jsonError('Gagal menghapus foto profil.', 500);
   }
 

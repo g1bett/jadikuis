@@ -124,12 +124,20 @@ function LoginForm() {
           </div>
 
           <div>
-            <label
-              htmlFor="password"
-              className="block text-xs font-medium text-slate-700 mb-1"
-            >
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label
+                htmlFor="password"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-[11px] font-medium text-[#1D63FF] hover:underline"
+              >
+                Lupa password?
+              </Link>
+            </div>
             <input
               id="password"
               type="password"
@@ -160,6 +168,18 @@ function LoginForm() {
           >
             Daftar gratis
           </Link>
+        </p>
+
+        <p className="mt-4 pt-4 border-t border-slate-100 text-center text-[11px] text-slate-400">
+          Dengan masuk, kamu menyetujui{' '}
+          <Link href="/terms" className="underline hover:text-slate-600">
+            Syarat &amp; Ketentuan
+          </Link>{' '}
+          dan{' '}
+          <Link href="/privacy" className="underline hover:text-slate-600">
+            Kebijakan Privasi
+          </Link>
+          .
         </p>
       </div>
     </div>

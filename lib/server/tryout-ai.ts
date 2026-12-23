@@ -10,6 +10,8 @@ import type {
   TryoutPayload,
 } from '@/types/examify';
 import { isRecord } from '@/lib/server/http';
+import { isTrustedStorageImageUrl } from '@/lib/server/storage';
+import { normalizeLatexText } from '@/lib/latex';
 
 // ============================================================================
 // Stage 1: Lightweight Question Extraction Schema (NO ai_answer / ai_explanation)
@@ -172,7 +174,14 @@ Tugas Anda HANYA mengekstrak SEMUA soal dari file dan/atau teks yang diberikan s
 
 Aturan wajib:
 1. Ekstrak setiap soal secara akurat dan lengkap, urut sesuai dokumen. Jangan mengarang soal baru dan jangan melewatkan soal.
-2. Tulis semua rumus matematika/fisika/kimia dalam LaTeX: gunakan $...$ untuk inline dan $$...$$ untuk blok. Jangan memakai \\( \\) atau \\[ \\].
+2. ATURAN LATEX & KATEX (WAJIB DIPATUHI):
+   - Tulis SEMUA rumus, simbol, pecahan, akar, pangkat, vektor, matriks, dan reaksi kimia dalam LaTeX yang kompatibel dengan KaTeX: gunakan $...$ untuk inline dan $$...$$ untuk blok. Berlaku untuk "question_text", "options", "sub_questions.prompt", maupun "file_answer" isian singkat.
+   - JANGAN gunakan \\( \\), \\[ \\], atau backtick (\`$...$\` / \`\`\`latex) untuk membungkus rumus.
+   - JANGAN biarkan perintah LaTeX telanjang tanpa tanda $ (contoh salah: "\\frac{1}{2}" atau "30^\\circ"; contoh benar: "$\\frac{1}{2}$", "$30^\\circ$").
+   - Di dalam JSON, pastikan setiap backslash LaTeX ter-escape dengan benar (mis. \\frac, \\times, \\theta, \\beta, \\right, \\neq, \\begin) dan jangan meng-escape ganda secara berlebihan.
+   - Di dalam math mode: WAJIB tulis \\% untuk persen (contoh: "$25\\%$", BUKAN "$25%$"), gunakan ^\\circ untuk derajat ("$60^\\circ$"), gunakan \\begin{aligned}...\\end{aligned} di dalam $$...$$ untuk persamaan multi-baris (JANGAN pakai eqnarray/multline), dan pastikan semua pasangan $, {...}, serta \\left...\\right tertutup lengkap.
+   - Untuk rumus/reaksi kimia, gunakan $\\ce{...}$ (mis. "$\\ce{H2SO4}$", "$\\ce{2H2 + O2 -> 2H2O}$") atau subscript/superscript standar ("$\\text{H}_2\\text{O}$").
+   - Jangan memasukkan kalimat narasi panjang Bahasa Indonesia ke dalam $...$; simpan narasi di luar $...$ dan gunakan \\text{...} hanya untuk satuan/label singkat (mis. "$12\\text{ cm}$"). Untuk mata uang dolar, tulis "USD 50" atau "\\$50" agar tidak bentrok dengan delimiter $.
    - Untuk TABEL teks/angka (misalnya tabel perbandingan kuantitas $P$ dan $Q$ atau tabel data), WAJIB tulis dalam format tabel Markdown (contoh: "| $P$ | $Q$ |\n| :---: | :---: |\n| $x$ | $y$ |"), JANGAN gunakan \\begin{tabular} dan JANGAN masukkan tabel teks biasa ke dalam "diagram_bbox".
 3. Klasifikasikan "type":
    - "single_choice": pilihan ganda dengan tepat 1 jawaban benar. Isi "options" A-D (E jika ada).
@@ -262,7 +271,11 @@ Aturan wajib:
    - short_answer (tanpa sub_questions): "ai_answer_single" = jawaban singkat final yang tepat (gunakan LaTeX bila perlu), "ai_answer_multiple" = null, "sub_solutions" = null.
    - short_answer DENGAN "sub_questions": WAJIB isi "sub_solutions" untuk SETIAP subsoal menggunakan "label" yang persis sama (mis. "a", "b", "c"), masing-masing berisi "ai_answer" (jawaban singkat final untuk subsoal tersebut) dan "ai_explanation" (pembahasan langkah demi langkah subsoal tersebut). Isi "ai_answer_single" dengan ringkasan singkat (mis. "Lihat rincian subsoal") dan "ai_explanation" dengan pengantar singkat.
 3. "ai_explanation" WAJIB diisi: pembahasan langkah demi langkah yang runtut, akurat, dan mudah dipahami dalam Bahasa Indonesia.
-4. Tulis semua rumus matematika/fisika/kimia dalam LaTeX: gunakan $...$ untuk inline dan $$...$$ untuk blok. Jangan memakai \\( \\) atau \\[ \\].
+4. ATURAN LATEX & KATEX (WAJIB DIPATUHI):
+   - Tulis SEMUA rumus matematika/fisika/kimia di "ai_explanation" dan "ai_answer" isian singkat menggunakan LaTeX kompatibel KaTeX: $...$ untuk inline dan $$...$$ untuk blok.
+   - JANGAN gunakan \\( \\), \\[ \\], atau backtick (\`$...$\` / \`\`\`latex), dan JANGAN biarkan perintah LaTeX telanjang tanpa $.
+   - Pastikan backslash di JSON ter-escape benar (\\frac, \\times, \\theta, \\beta, \\right, \\neq, \\begin), tulis \\% untuk persen di dalam math ("$25\\%$"), gunakan ^\\circ untuk derajat ("$30^\\circ$"), gunakan \\begin{aligned}...\\end{aligned} di dalam $$...$$ untuk langkah perhitungan multi-baris, dan pastikan setiap pasangan $, {...}, serta \\left...\\right tertutup lengkap.
+   - Untuk rumus/reaksi kimia, gunakan $\\ce{...}$ (mis. "$\\ce{H2O}$") atau subscript/superscript standar. Jangan memasukkan kalimat narasi panjang ke dalam $...$.
 5. Periksa kembali perhitungan Anda sebelum menetapkan jawaban akhir agar hasil akhir sesuai dengan opsi yang tersedia.`;
 
 // ============================================================================
@@ -291,18 +304,17 @@ function asTrimmedString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function asValidHttpUrl(value: unknown): string | null {
+function asLatexString(value: unknown): string | null {
   const str = asTrimmedString(value);
   if (!str) return null;
-  try {
-    const url = new URL(str);
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url.toString();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const normalized = normalizeLatexText(str).trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function asValidHttpUrl(value: unknown): string | null {
+  const str = asTrimmedString(value);
+  if (!str || !isTrustedStorageImageUrl(str)) return null;
+  return str;
 }
 
 function asStringArray(value: unknown): string[] {
@@ -357,7 +369,7 @@ function normalizeOptions(
   const rec = isRecord(value) ? value : {};
 
   const resolveOption = (key: OptionKey): string | null => {
-    const text = asTrimmedString(rec[key]);
+    const text = asLatexString(rec[key]);
     if (text) return text;
     if (optionImages?.[key] || optionBboxKeys.has(key)) {
       return `Gambar ${key}`;
@@ -438,7 +450,7 @@ function normalizeSubQuestions(value: unknown): SubQuestion[] | null {
   for (const item of value) {
     if (!isRecord(item)) continue;
     const rawLabel = asTrimmedString(item.label);
-    const prompt = asTrimmedString(item.prompt);
+    const prompt = asLatexString(item.prompt);
     if (!prompt) continue;
 
     const label = (
@@ -453,9 +465,9 @@ function normalizeSubQuestions(value: unknown): SubQuestion[] | null {
     subs.push({
       label,
       prompt,
-      file_answer: asTrimmedString(item.file_answer),
-      ai_answer: asTrimmedString(item.ai_answer) ?? '',
-      ai_explanation: asTrimmedString(item.ai_explanation) ?? '',
+      file_answer: asLatexString(item.file_answer),
+      ai_answer: asLatexString(item.ai_answer) ?? '',
+      ai_explanation: asLatexString(item.ai_explanation) ?? '',
     });
   }
 
@@ -517,7 +529,7 @@ function normalizeQuestion(
 ): Question | null {
   if (!isRecord(raw)) return null;
 
-  const questionText = asTrimmedString(raw.question_text);
+  const questionText = asLatexString(raw.question_text);
   if (!questionText) return null;
 
   const number = index + 1; // Re-number sequentially so `number` is a unique key.
@@ -565,11 +577,11 @@ function normalizeQuestion(
   // A choice question without usable options can only be answered as text.
   if (type !== 'short_answer' && !options) type = 'short_answer';
 
-  const fileSingle = asTrimmedString(raw.file_answer_single);
+  const fileSingle = asLatexString(raw.file_answer_single);
   const fileMultiple = asStringArray(raw.file_answer_multiple);
-  const aiSingle = asTrimmedString(raw.ai_answer_single);
+  const aiSingle = asLatexString(raw.ai_answer_single);
   const aiMultiple = asStringArray(raw.ai_answer_multiple);
-  const explanation = asTrimmedString(raw.ai_explanation) ?? '';
+  const explanation = asLatexString(raw.ai_explanation) ?? '';
 
   const baseFields = {
     number,
@@ -666,10 +678,10 @@ export function normalizeSolvedBatch(
     const question = byNumber.get(num);
     if (!question) continue;
 
-    const aiSingle = asTrimmedString(item.ai_answer_single);
+    const aiSingle = asLatexString(item.ai_answer_single);
     const aiMultiple = asStringArray(item.ai_answer_multiple);
     const explanation =
-      asTrimmedString(item.ai_explanation) ?? 'Pembahasan tidak tersedia.';
+      asLatexString(item.ai_explanation) ?? 'Pembahasan tidak tersedia.';
 
     if (
       question.type === 'short_answer' &&
@@ -689,9 +701,9 @@ export function normalizeSolvedBatch(
             .toLowerCase();
           if (!lbl) continue;
           subMap.set(lbl, {
-            ai_answer: asTrimmedString(subItem.ai_answer) ?? '',
+            ai_answer: asLatexString(subItem.ai_answer) ?? '',
             ai_explanation:
-              asTrimmedString(subItem.ai_explanation) ??
+              asLatexString(subItem.ai_explanation) ??
               'Pembahasan tidak tersedia.',
           });
         }

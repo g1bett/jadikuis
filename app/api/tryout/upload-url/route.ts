@@ -5,9 +5,14 @@ import {
   isRecord,
   jsonError,
   readJsonBody,
+  verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
-import { createSignedTryoutUploadUrl } from '@/lib/server/storage';
+import {
+  cleanupStaleTempUploads,
+  createSignedTryoutUploadUrl,
+} from '@/lib/server/storage';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -30,9 +35,20 @@ function resolveExtension(fileName: string, mimeType: string): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = verifySameOrigin(request);
+  if (csrfError) return csrfError;
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return jsonError('Sesi tidak valid. Silakan login kembali.', 401);
+  }
+
+  const rl = await checkRateLimit(`tryout:upload-url:${user.id}`, {
+    limit: 15,
+    windowMs: 5 * 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl);
   }
 
   const body = await readJsonBody(request);
@@ -78,6 +94,9 @@ export async function POST(request: NextRequest) {
         402
       );
     }
+
+    // Opportunistically clean up abandoned temp files older than 2h (non-blocking)
+    void cleanupStaleTempUploads(admin, user.id);
 
     return NextResponse.json(signed);
   } catch (err) {
