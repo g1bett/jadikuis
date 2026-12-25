@@ -21,6 +21,15 @@ export function getMidtransStatusUrl(orderId: string): string {
   return `${host}/v2/${encodeURIComponent(orderId)}/status`;
 }
 
+export function getMidtransWebhookSecretKeys(): string[] {
+  const keys = [
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim(),
+    process.env.MIDTRANS_SERVER_KEY?.trim(),
+  ].filter((key): key is string => Boolean(key));
+
+  return Array.from(new Set(keys));
+}
+
 export function verifyMidtransSignature(
   orderId: string,
   statusCode: string,
@@ -45,6 +54,34 @@ export function verifyMidtransSignature(
   }
 
   return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
+export function verifyMidtransSignatureWithAnyKey(
+  orderId: string,
+  statusCode: string,
+  grossAmount: string,
+  signatureKey: string,
+  secretKeys: readonly string[]
+): boolean {
+  if (secretKeys.length === 0) {
+    return false;
+  }
+
+  let matched = false;
+  for (const key of secretKeys) {
+    if (
+      verifyMidtransSignature(
+        orderId,
+        statusCode,
+        grossAmount,
+        signatureKey,
+        key
+      )
+    ) {
+      matched = true;
+    }
+  }
+  return matched;
 }
 
 /**

@@ -2,20 +2,24 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { isRecord, jsonError, readJsonBody } from '@/lib/server/http';
 import {
+  getMidtransWebhookSecretKeys,
   isMidtransFailedStatus,
   isMidtransPaidStatus,
   parseMidtransGrossAmount,
   settlePaidTransaction,
-  verifyMidtransSignature,
+  verifyMidtransSignatureWithAnyKey,
 } from '@/lib/server/midtrans';
 import { logError, logWarn } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
-  if (!serverKey) {
-    logError('api/payment/webhook', 'Missing MIDTRANS_SERVER_KEY');
+  const webhookSecretKeys = getMidtransWebhookSecretKeys();
+  if (webhookSecretKeys.length === 0) {
+    logError(
+      'api/payment/webhook',
+      'Missing MIDTRANS_SIGNATURE_SECRET_KEY and MIDTRANS_SERVER_KEY'
+    );
     return jsonError('Server misconfigured', 500);
   }
 
@@ -56,12 +60,12 @@ export async function POST(request: NextRequest) {
 
   // 1. Verify SHA-512 signature before touching the database
   if (
-    !verifyMidtransSignature(
+    !verifyMidtransSignatureWithAnyKey(
       orderId,
       statusCode,
       grossAmount,
       signatureKey,
-      serverKey
+      webhookSecretKeys
     )
   ) {
     logWarn('api/payment/webhook', 'Invalid Midtrans signature', { orderId });

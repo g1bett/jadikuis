@@ -4,10 +4,12 @@ import crypto from 'node:crypto';
 import {
   getMidtransSnapUrl,
   getMidtransStatusUrl,
+  getMidtransWebhookSecretKeys,
   isMidtransFailedStatus,
   isMidtransPaidStatus,
   parseMidtransGrossAmount,
   verifyMidtransSignature,
+  verifyMidtransSignatureWithAnyKey,
 } from '../lib/server/midtrans';
 import {
   checkRateLimit,
@@ -92,6 +94,74 @@ describe('Midtrans payment security & environment switching', () => {
       verifyMidtransSignature(orderId, statusCode, grossAmount, 'deadbeef', serverKey),
       false
     );
+  });
+
+  it('supports separate MIDTRANS_SIGNATURE_SECRET_KEY alongside MIDTRANS_SERVER_KEY fallback', () => {
+    const prevSig = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+    const prevSrv = process.env.MIDTRANS_SERVER_KEY;
+    try {
+      process.env.MIDTRANS_SIGNATURE_SECRET_KEY = 'Mid-sig-SECRET';
+      process.env.MIDTRANS_SERVER_KEY = 'Mid-server-APIKEY';
+
+      const keys = getMidtransWebhookSecretKeys();
+      assert.deepEqual(keys, ['Mid-sig-SECRET', 'Mid-server-APIKEY']);
+
+      const orderId = 'JADIKUIS-XYZ999-1700000000';
+      const statusCode = '200';
+      const grossAmount = '4000.00';
+
+      const sigWithDedicatedKey = crypto
+        .createHash('sha512')
+        .update(`${orderId}${statusCode}${grossAmount}Mid-sig-SECRET`)
+        .digest('hex');
+
+      const sigWithLegacyServerKey = crypto
+        .createHash('sha512')
+        .update(`${orderId}${statusCode}${grossAmount}Mid-server-APIKEY`)
+        .digest('hex');
+
+      assert.equal(
+        verifyMidtransSignatureWithAnyKey(
+          orderId,
+          statusCode,
+          grossAmount,
+          sigWithDedicatedKey,
+          keys
+        ),
+        true
+      );
+      assert.equal(
+        verifyMidtransSignatureWithAnyKey(
+          orderId,
+          statusCode,
+          grossAmount,
+          sigWithLegacyServerKey,
+          keys
+        ),
+        true
+      );
+      assert.equal(
+        verifyMidtransSignatureWithAnyKey(
+          orderId,
+          statusCode,
+          grossAmount,
+          'deadbeef',
+          keys
+        ),
+        false
+      );
+    } finally {
+      if (prevSig === undefined) {
+        delete process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+      } else {
+        process.env.MIDTRANS_SIGNATURE_SECRET_KEY = prevSig;
+      }
+      if (prevSrv === undefined) {
+        delete process.env.MIDTRANS_SERVER_KEY;
+      } else {
+        process.env.MIDTRANS_SERVER_KEY = prevSrv;
+      }
+    }
   });
 
   it('parses integer IDR gross_amount strictly', () => {

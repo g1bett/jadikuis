@@ -29,15 +29,35 @@ const SERVER_PACKAGES: Record<QuotaPackageType, ServerQuotaPackage> = {
   '20_quota': { quota: 20, amount: 40000, label: '20 Kuota JadiKuis' },
 };
 
-// Exclude Virtual Account, Credit/Debit Card, Kredivo, and PayLater channels.
-const ENABLED_PAYMENTS = [
+// Small packages (Rp 4.000) stay on low-fee QRIS/e-wallet channels so fixed VA/OTC fees don't wipe out margin.
+const SMALL_PACKAGE_ENABLED_PAYMENTS = [
   'other_qris',
   'gopay',
   'shopeepay',
   'dana',
+] as const;
+
+// Larger packages (Rp 25.000 & Rp 40.000) also allow active Virtual Accounts & OTC, while excluding Cards/PayLater.
+const STANDARD_PACKAGE_ENABLED_PAYMENTS = [
+  'other_qris',
+  'gopay',
+  'shopeepay',
+  'dana',
+  'bni_va',
+  'bri_va',
+  'echannel',
+  'permata_va',
+  'cimb_va',
+  'bsi_va',
   'indomaret',
   'alfamart',
 ] as const;
+
+function getEnabledPaymentsForPackage(packageType: QuotaPackageType): readonly string[] {
+  return packageType === '1_quota'
+    ? SMALL_PACKAGE_ENABLED_PAYMENTS
+    : STANDARD_PACKAGE_ENABLED_PAYMENTS;
+}
 
 function isQuotaPackageType(value: unknown): value is QuotaPackageType {
   return typeof value === 'string' && value in SERVER_PACKAGES;
@@ -138,7 +158,7 @@ export async function POST(request: NextRequest) {
           first_name: customerName.slice(0, 50),
           email: customerEmail,
         },
-        enabled_payments: ENABLED_PAYMENTS,
+        enabled_payments: getEnabledPaymentsForPackage(packageType),
       }),
     });
 
