@@ -12,6 +12,7 @@ import type {
 import { isRecord } from '@/lib/server/http';
 import { isTrustedStorageImageUrl } from '@/lib/server/storage';
 import { normalizeLatexText } from '@/lib/latex';
+import { parseAndNormalizeBox2D } from '@/lib/crop-geometry';
 
 // ============================================================================
 // Stage 1: Lightweight Question Extraction Schema (NO ai_answer / ai_explanation)
@@ -32,12 +33,14 @@ const nullableBboxSchema: Schema = {
   properties: {
     page: {
       type: Type.INTEGER,
-      description: 'Nomor halaman 1-based tempat gambar berada (1 jika input berupa foto/gambar tunggal).',
+      description:
+        'Indeks halaman 1-based pada file terlampir (1 = halaman pertama file PDF yang dikirim, BUKAN nomor halaman tercetak di footer/header; selalu 1 jika input berupa foto/gambar tunggal).',
     },
     box_2d: {
       type: Type.ARRAY,
       items: { type: Type.INTEGER },
-      description: 'Koordinat [ymin, xmin, ymax, xmax] dalam skala 0 sampai 1000.',
+      description:
+        'Koordinat ketat [ymin, xmin, ymax, xmax] dalam skala integer 0 sampai 1000 (ymin = atas, xmin = kiri, ymax = bawah, xmax = kanan; ymin < ymax dan xmin < xmax) yang melingkupi seluruh diagram beserta semua label/sumbu/ukurannya.',
     },
   },
   required: ['page', 'box_2d'],
@@ -195,9 +198,14 @@ Aturan wajib:
    - multiple_choice: "file_answer_multiple" = array huruf (mis. ["A","C"]), "file_answer_single" = null.
    - short_answer: "file_answer_single" = teks jawaban, "file_answer_multiple" = null.
 6. Jika beberapa soal merujuk pada teks bacaan/wacana bersama (mis. "Teks untuk soal nomor 1 - 4"), sertakan teks bacaan yang relevan di awal "question_text" pada masing-masing soal terkait agar soal dapat dipahami secara mandiri.
-7. GAMBAR & DIAGRAM PADA SOAL ATAU PILIHAN GANDA:
-   - Jika input berasal dari PDF atau foto soal dan sebuah soal memiliki gambar/diagram/grafik/ilustrasi (termasuk gambar bersama untuk beberapa soal): isi "diagram_bbox" = { "page": <nomor halaman 1-based>, "box_2d": [ymin, xmin, ymax, xmax] } dalam skala 0-1000 yang melingkupi gambar/diagram beserta label ukurannya. Jika tidak ada gambar, isi "diagram_bbox" = null.
-   - Jika pilihan ganda A-E pada PDF/foto berupa gambar/grafik/diagram, isi "option_bboxes" untuk huruf opsi terkait dengan { "page", "box_2d" }. Jika semua opsi berupa teks biasa, isi "option_bboxes" = null.
+7. GAMBAR & DIAGRAM PADA SOAL ATAU PILIHAN GANDA (AKURASI CROP SANGAT PENTING):
+   - Jika input berasal dari PDF atau foto soal dan sebuah soal memiliki gambar/diagram/grafik/bangun geometri/rangkaian/struktur kimia/ilustrasi/peta (termasuk gambar bersama untuk beberapa soal, atau soal yang memiliki gambar SELAIN tabel P/Q):
+     * Isi "diagram_bbox" = { "page": <indeks halaman 1-based di file terlampir>, "box_2d": [ymin, xmin, ymax, xmax] } pada skala 0–1000 (ymin = batas atas, xmin = batas kiri, ymax = batas bawah, xmax = batas kanan).
+     * "page" WAJIB mengikuti urutan halaman 1-based pada file yang dilampirkan (halaman pertama file = 1), JANGAN memakai nomor halaman tercetak di footer/header dokumen!
+     * Pastikan "box_2d" mencakup 100% isi gambar/diagram BESERTA seluruh label sumbu (x, y, 0), angka skala, panah, huruf titik sudut (A, B, C, O), label panjang/sudut (mis. 10 cm, 30°), legenda, dan keterangan gambar.
+     * JANGAN sertakan nomor soal ("1.", "12."), paragraf teks pertanyaan di atas/bawah gambar, pilihan jawaban A–E, teks kolom sebelah (pada layout 2 kolom), header/footer, atau watermark.
+     * JANGAN buat "diagram_bbox" untuk teks biasa, rumus matematika biasa, atau tabel teks/angka biasa (tulis tabel dalam Markdown). Jika tidak ada gambar visual, isi "diagram_bbox" = null.
+   - Jika pilihan ganda A–E pada PDF/foto berupa gambar/grafik/diagram, isi "option_bboxes" untuk huruf opsi terkait dengan { "page", "box_2d" } yang membingkai HANYA gambar milik opsi tersebut secara ketat tanpa mengambil gambar opsi di sebelahnya. Jika semua opsi berupa teks biasa, isi "option_bboxes" = null.
    - Jika input teks memuat placeholder [IMAGE_URL: https://...] (misalnya dari file Word .docx), pindahkan URL tersebut ke field "image_url" (untuk gambar soal) atau "option_images.A".."E" (untuk gambar opsi) yang relevan, dan HAPUS teks [IMAGE_URL: ...] dari "question_text"/"options". Jika tidak ada placeholder URL, isi "image_url" = null dan "option_images" = null.
    - Jangan pernah mengarang URL gambar sendiri.
 8. Abaikan halaman sampul (cover), daftar isi, header/footer berulang, logo/watermark halaman, dan halaman hak cipta/copyright.
@@ -330,20 +338,11 @@ function parseBoundingBox(
   if (!isRecord(value)) return null;
   const page = typeof value.page === 'number' ? Math.round(value.page) : NaN;
   if (!Number.isInteger(page) || page < 1) return null;
-  if (!Array.isArray(value.box_2d) || value.box_2d.length !== 4) return null;
 
-  const nums = value.box_2d.map((n) => (typeof n === 'number' ? Math.round(n) : NaN));
-  if (nums.some((n) => !Number.isFinite(n))) return null;
+  const box_2d = parseAndNormalizeBox2D(value.box_2d);
+  if (!box_2d) return null;
 
-  const ymin = Math.max(0, Math.min(1000, nums[0]));
-  const xmin = Math.max(0, Math.min(1000, nums[1]));
-  const ymax = Math.max(0, Math.min(1000, nums[2]));
-  const xmax = Math.max(0, Math.min(1000, nums[3]));
-
-  // Reject degenerate or tiny slivers (< 2% width or height)
-  if (ymax - ymin < 20 || xmax - xmin < 20) return null;
-
-  return { page, box_2d: [ymin, xmin, ymax, xmax] };
+  return { page, box_2d };
 }
 
 function normalizeOptionImages(value: unknown): QuestionOptionImages | null {
@@ -516,12 +515,6 @@ function autoSplitInlineSubQuestions(
   return { stem: stem || questionText, subQuestions: subs };
 }
 
-function questionContainsTable(text: string): boolean {
-  if (text.includes('\\begin{tabular}')) return true;
-  if (!text.includes('|')) return false;
-  return /\n\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?(?:\n|$)/.test(text);
-}
-
 function normalizeQuestion(
   raw: unknown,
   index: number,
@@ -534,13 +527,14 @@ function normalizeQuestion(
 
   const number = index + 1; // Re-number sequentially so `number` is a unique key.
 
-  const hasTable = questionContainsTable(questionText);
-  const imageUrl = hasTable ? null : asValidHttpUrl(raw.image_url);
+  const imageUrl = asValidHttpUrl(raw.image_url);
   const optionImages = normalizeOptionImages(raw.option_images);
 
-  // Extract bounding boxes for client-side cropping (skip if question already has a text table)
-  const diagramBbox =
-    !imageUrl && !hasTable ? parseBoundingBox(raw.diagram_bbox) : null;
+  // Extract bounding boxes for client-side refinement & cropping.
+  // Note: Do NOT discard diagram_bbox when a question contains a Markdown table
+  // (e.g. SNBT P/Q questions often have both a geometry figure and a P/Q table);
+  // the Stage 2 visual crop refiner verifies whether the region is a real diagram vs plain table.
+  const diagramBbox = !imageUrl ? parseBoundingBox(raw.diagram_bbox) : null;
   if (diagramBbox) {
     pendingCrops.push({
       questionNumber: number,

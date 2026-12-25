@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import type { Part } from '@google/genai';
+import { MediaResolution, type Part } from '@google/genai';
 import { PDFDocument } from 'pdf-lib';
 import type {
   PendingImageCrop,
@@ -15,13 +15,18 @@ import {
   verifySameOrigin,
 } from '@/lib/server/http';
 import { ensureUserProfile } from '@/lib/server/profile';
-import { GEMINI_MODEL, getGeminiClient } from '@/lib/server/gemini';
+import {
+  GEMINI_MODEL,
+  getGeminiClient,
+  isUnsupportedMediaResolutionError,
+} from '@/lib/server/gemini';
 import { generateShareCode } from '@/lib/server/share-code';
 import {
   TRYOUT_RESPONSE_SCHEMA,
   TRYOUT_SYSTEM_PROMPT,
   normalizeTryoutPayload,
 } from '@/lib/server/tryout-ai';
+import { resolveSliceAbsolutePage } from '@/lib/crop-geometry';
 import { extractDocxWithImages } from '@/lib/server/docx-extractor';
 import {
   deleteQuestionImagesByUrls,
@@ -116,10 +121,12 @@ async function uploadToGeminiFilesApi(
 
 async function callGeminiExtraction(
   parts: Part[],
-  label: string
+  label: string,
+  options?: { highMediaResolution?: boolean }
 ): Promise<TryoutPayload> {
   const ai = getGeminiClient();
   let lastError: unknown = null;
+  let useHighMediaRes = Boolean(options?.highMediaResolution);
 
   for (let attempt = 1; attempt <= CHUNK_RETRY_ATTEMPTS; attempt++) {
     try {
@@ -132,6 +139,9 @@ async function callGeminiExtraction(
           responseSchema: TRYOUT_RESPONSE_SCHEMA,
           temperature: 0.1,
           maxOutputTokens: 65536,
+          ...(useHighMediaRes
+            ? { mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH }
+            : {}),
         },
       });
 
@@ -155,6 +165,14 @@ async function callGeminiExtraction(
       return normalizeTryoutPayload(parsed);
     } catch (err) {
       lastError = err;
+      if (useHighMediaRes && isUnsupportedMediaResolutionError(err)) {
+        useHighMediaRes = false;
+        console.warn(
+          `[generate] ${label} retrying without mediaResolution:`,
+          err
+        );
+        continue;
+      }
       console.warn(
         `[generate] ${label} attempt ${attempt}/${CHUNK_RETRY_ATTEMPTS} failed:`,
         err
@@ -272,7 +290,10 @@ async function extractTryoutPipeline(
   const allPendingCrops: PendingImageCrop[] = [];
   let suggestedTitle = '';
 
-  const appendBatch = (batch: TryoutPayload, pageOffset: number) => {
+  const appendBatch = (
+    batch: TryoutPayload,
+    sliceMeta: { startPage: number; endPage: number; totalPages: number }
+  ) => {
     if (!suggestedTitle && batch.questions.length > 0 && batch.suggested_title) {
       suggestedTitle = batch.suggested_title;
     }
@@ -284,10 +305,17 @@ async function extractTryoutPipeline(
       });
     }
     for (const crop of batch.pendingCrops ?? []) {
+      const absolutePage = resolveSliceAbsolutePage(
+        crop.page,
+        sliceMeta.startPage,
+        sliceMeta.endPage,
+        sliceMeta.totalPages
+      );
+      if (!absolutePage) continue;
       allPendingCrops.push({
         ...crop,
         questionNumber: crop.questionNumber + questionOffset,
-        page: crop.page + pageOffset,
+        page: absolutePage,
       });
     }
   };
@@ -298,6 +326,7 @@ async function extractTryoutPipeline(
 
     for (let i = 0; i < slices.length; i++) {
       const slice = slices[i];
+      const slicePageCount = slice.endPage - slice.startPage + 1;
       if (slices.length === 1) {
         onProgress(
           `Mengekstrak soal dari PDF (${slice.totalPages} halaman)...`,
@@ -324,16 +353,17 @@ async function extractTryoutPipeline(
           {
             text:
               slices.length > 1
-                ? `Ekstrak semua soal dari bagian PDF ini (halaman ${slice.startPage}–${slice.endPage} dari ${slice.totalPages}) sesuai aturan dan kembalikan JSON sesuai skema.`
-                : 'Ekstrak semua soal dari dokumen PDF di atas sesuai aturan dan kembalikan JSON sesuai skema.',
+                ? `Ekstrak semua soal dari file PDF terlampir ini (terdiri dari ${slicePageCount} halaman). Untuk field "page" pada diagram_bbox dan option_bboxes, WAJIB gunakan indeks halaman 1 sampai ${slicePageCount} sesuai urutan halaman di file PDF terlampir (halaman pertama file ini = 1), BUKAN nomor halaman tercetak. Kembalikan JSON sesuai skema.`
+                : `Ekstrak semua soal dari dokumen PDF terlampir ini (${slice.totalPages} halaman). Untuk field "page" pada diagram_bbox dan option_bboxes, WAJIB gunakan indeks halaman 1 sampai ${slice.totalPages} sesuai urutan halaman file PDF (halaman pertama = 1), BUKAN nomor halaman tercetak. Kembalikan JSON sesuai skema.`,
           },
         ];
 
         const batch = await callGeminiExtraction(
           parts,
-          `pdf-slice-${i + 1}/${slices.length}`
+          `pdf-slice-${i + 1}/${slices.length}`,
+          { highMediaResolution: true }
         );
-        appendBatch(batch, slice.startPage - 1);
+        appendBatch(batch, slice);
       } finally {
         await ai.files.delete({ name: uploaded.name }).catch(() => {});
       }
@@ -350,11 +380,13 @@ async function extractTryoutPipeline(
           },
         },
         {
-          text: 'Ekstrak semua soal dari gambar di atas sesuai aturan dan kembalikan JSON sesuai skema.',
+          text: 'Ekstrak semua soal dari gambar di atas sesuai aturan (gunakan page = 1 untuk setiap diagram_bbox / option_bboxes) dan kembalikan JSON sesuai skema.',
         },
       ];
-      const batch = await callGeminiExtraction(parts, 'image-single');
-      appendBatch(batch, 0);
+      const batch = await callGeminiExtraction(parts, 'image-single', {
+        highMediaResolution: true,
+      });
+      appendBatch(batch, { startPage: 1, endPage: 1, totalPages: 1 });
     } finally {
       await ai.files.delete({ name: uploaded.name }).catch(() => {});
     }
@@ -381,7 +413,7 @@ async function extractTryoutPipeline(
         parts,
         `text-slice-${i + 1}/${textSlices.length}`
       );
-      appendBatch(batch, 0);
+      appendBatch(batch, { startPage: 1, endPage: 1, totalPages: 1 });
     }
   }
 

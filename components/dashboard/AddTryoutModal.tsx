@@ -353,18 +353,25 @@ export function AddTryoutModal({
         ? donePayload.pendingCrops
         : [];
 
-      // 3. Crop detected diagrams / option images from PDF or photo and upload to Storage
+      // 3. Refine & crop detected diagrams / option images from PDF or photo and upload to Storage
       if (uploadedFile && pendingCrops.length > 0) {
         setProgressMeta(null);
         setProgressMessage(
-          `Memotong & mengunggah ${pendingCrops.length} gambar diagram soal...`
+          `Menyempurnakan posisi crop ${pendingCrops.length} gambar diagram...`
         );
         try {
           const croppedItems = await cropPendingImagesFromFile(
             uploadedFile,
-            pendingCrops
+            pendingCrops,
+            {
+              questions: finalTryout.questions,
+              onProgress: setProgressMessage,
+            }
           );
           if (croppedItems.length > 0) {
+            setProgressMessage(
+              `Mengunggah ${croppedItems.length} gambar diagram soal...`
+            );
             const imgFormData = new FormData();
             imgFormData.append('tryoutId', finalTryout.id);
             const manifest = croppedItems.map((item, idx) => {
