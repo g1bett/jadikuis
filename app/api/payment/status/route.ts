@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
     return jsonError('orderId tidak valid.', 400);
   }
 
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
   if (!serverKey) {
     return jsonError('Konfigurasi Midtrans belum tersedia di server.', 500);
   }

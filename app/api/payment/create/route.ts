@@ -29,34 +29,15 @@ const SERVER_PACKAGES: Record<QuotaPackageType, ServerQuotaPackage> = {
   '20_quota': { quota: 20, amount: 40000, label: '20 Kuota JadiKuis' },
 };
 
-// Small packages (Rp 4.000) stay on low-fee QRIS/e-wallet channels so fixed VA/OTC fees don't wipe out margin.
-const SMALL_PACKAGE_ENABLED_PAYMENTS = [
-  'other_qris',
-  'gopay',
-  'shopeepay',
-  'dana',
-] as const;
+// Small packages (Rp 4.000) stay on low-fee GoPay/QRIS so fixed VA/OTC fees (~Rp 4.000) don't wipe out margin.
+// Only send channels guaranteed active in Production to avoid Midtrans 400/402 inactive-channel errors.
+// Larger packages omit `enabled_payments` so Midtrans automatically displays every active channel on the merchant dashboard.
+const SMALL_PACKAGE_ENABLED_PAYMENTS = ['gopay'] as const;
 
-// Larger packages (Rp 25.000 & Rp 40.000) also allow active Virtual Accounts & OTC, while excluding Cards/PayLater.
-const STANDARD_PACKAGE_ENABLED_PAYMENTS = [
-  'other_qris',
-  'gopay',
-  'shopeepay',
-  'dana',
-  'bni_va',
-  'bri_va',
-  'echannel',
-  'permata_va',
-  'cimb_va',
-  'bsi_va',
-  'indomaret',
-  'alfamart',
-] as const;
-
-function getEnabledPaymentsForPackage(packageType: QuotaPackageType): readonly string[] {
-  return packageType === '1_quota'
-    ? SMALL_PACKAGE_ENABLED_PAYMENTS
-    : STANDARD_PACKAGE_ENABLED_PAYMENTS;
+function getEnabledPaymentsForPackage(
+  packageType: QuotaPackageType
+): readonly string[] | undefined {
+  return packageType === '1_quota' ? SMALL_PACKAGE_ENABLED_PAYMENTS : undefined;
 }
 
 function isQuotaPackageType(value: unknown): value is QuotaPackageType {
@@ -91,7 +72,7 @@ export async function POST(request: NextRequest) {
     return jsonError('Paket kuota tidak valid.', 400);
   }
 
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
   if (!serverKey) {
     console.error('[payment/create] Missing MIDTRANS_SERVER_KEY');
     return jsonError(
@@ -132,6 +113,7 @@ export async function POST(request: NextRequest) {
 
   // 5. Call Midtrans Snap API
   const authHeader = Buffer.from(`${serverKey}:`).toString('base64');
+  const enabledPayments = getEnabledPaymentsForPackage(packageType);
 
   try {
     const midtransRes = await fetch(getMidtransSnapUrl(), {
@@ -158,7 +140,7 @@ export async function POST(request: NextRequest) {
           first_name: customerName.slice(0, 50),
           email: customerEmail,
         },
-        enabled_payments: getEnabledPaymentsForPackage(packageType),
+        ...(enabledPayments ? { enabled_payments: enabledPayments } : {}),
       }),
     });
 

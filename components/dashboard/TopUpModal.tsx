@@ -31,7 +31,7 @@ declare global {
 const SNAP_SCRIPT_ID = 'midtrans-snap-script';
 
 function getSnapScriptUrl(): string {
-  const isProd = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === 'true';
+  const isProd = process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION?.trim() === 'true';
   return isProd
     ? 'https://app.midtrans.com/snap/snap.js'
     : 'https://app.sandbox.midtrans.com/snap/snap.js';
@@ -41,7 +41,7 @@ function loadMidtransSnapScript(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
   if (window.snap) return Promise.resolve(true);
 
-  const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY;
+  const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim();
   if (!clientKey) return Promise.resolve(false);
 
   const existing = document.getElementById(

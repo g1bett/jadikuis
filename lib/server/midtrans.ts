@@ -5,7 +5,7 @@ import { logError, logWarn } from './logger';
 const FAILED_STATUSES = new Set(['cancel', 'deny', 'expire', 'failure']);
 
 export function isMidtransProduction(): boolean {
-  return process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION === 'true';
+  return process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION?.trim() === 'true';
 }
 
 export function getMidtransSnapUrl(): string {
