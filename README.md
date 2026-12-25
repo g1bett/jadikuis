@@ -91,3 +91,8 @@ npm run build     # Memverifikasi production build Next.js & TypeScript
 - **git:** https://github.com/g1bett
 - **ig:** https://instagram.com/g1bett_
 
+
+
+## Honnorable Mention
+### w antigravity
+### w neon
