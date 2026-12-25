@@ -29,16 +29,10 @@ const SERVER_PACKAGES: Record<QuotaPackageType, ServerQuotaPackage> = {
   '20_quota': { quota: 20, amount: 40000, label: '20 Kuota JadiKuis' },
 };
 
-// Small packages (Rp 4.000) stay on low-fee GoPay/QRIS so fixed VA/OTC fees (~Rp 4.000) don't wipe out margin.
-// Only send channels guaranteed active in Production to avoid Midtrans 400/402 inactive-channel errors.
-// Larger packages omit `enabled_payments` so Midtrans automatically displays every active channel on the merchant dashboard.
-const SMALL_PACKAGE_ENABLED_PAYMENTS = ['gopay'] as const;
-
-function getEnabledPaymentsForPackage(
-  packageType: QuotaPackageType
-): readonly string[] | undefined {
-  return packageType === '1_quota' ? SMALL_PACKAGE_ENABLED_PAYMENTS : undefined;
-}
+// Payment channel selection & display priority (GoPay/QRIS first, then selected Virtual Accounts)
+// are managed directly in Midtrans Dashboard → Settings → Snap Checkout → Payment methods.
+// Omitting `enabled_payments` prevents Snap 400/402 / "Transaksi tidak ditemukan" errors when a
+// channel (such as GoPay Dynamic QRIS or BCA VA) is still pending activation.
 
 function isQuotaPackageType(value: unknown): value is QuotaPackageType {
   return typeof value === 'string' && value in SERVER_PACKAGES;
@@ -113,7 +107,6 @@ export async function POST(request: NextRequest) {
 
   // 5. Call Midtrans Snap API
   const authHeader = Buffer.from(`${serverKey}:`).toString('base64');
-  const enabledPayments = getEnabledPaymentsForPackage(packageType);
 
   try {
     const midtransRes = await fetch(getMidtransSnapUrl(), {
@@ -140,7 +133,6 @@ export async function POST(request: NextRequest) {
           first_name: customerName.slice(0, 50),
           email: customerEmail,
         },
-        ...(enabledPayments ? { enabled_payments: enabledPayments } : {}),
       }),
     });
 
