@@ -1,14 +1,14 @@
 # JadiKuis
 
-**JadiKuis** adalah aplikasi web simulasi **Tryout & CBT (Computer-Based Test)** berbasis AI yang mengubah foto lembar soal, dokumen PDF, file Word (`.docx`), atau teks mentah menjadi kuis interaktif lengkap dengan rumus matematika rapi, pemotongan gambar diagram otomatis, pengatur waktu ujian, penilaian AI, dan pembahasan langkah demi langkah.
+**JadiKuis** adalah aplikasi web simulasi **Tryout & CBT (Computer-Based Test)** berbasis AI yang mengubah foto lembar soal, dokumen PDF, file Word (`.docx`), atau teks mentah menjadi kuis interaktif. Dilengkapi dengan plugin KaTeX, pemotongan gambar diagram otomatis, pengatur waktu ujian, penilaian AI, dan pembahasan langkah demi langkah, user hanya perlu mengupload file soal yang dimilikinya untuk langsung memulai latihan
 
 ## Fitur Utama
 
-- **Ekstraksi Soal Multi-Format dengan AI** — Mendukung unggahan foto (`JPG`, `PNG`, `WEBP`), dokumen `PDF` multi-halaman, file `DOCX` beserta gambar tersemat, maupun teks soal langsung.
+- **Ekstraksi Soal dengan AI** — Mendukung unggahan foto (`JPG`, `PNG`, `WEBP`), dokumen `PDF` multi-halaman, file `DOCX` beserta gambar tersemat, maupun teks soal langsung.
 - **Pemotongan Diagram & Gambar Presisi** — Mendeteksi diagram soal maupun opsi bergambar, memverifikasi koordinat visual beresolusi tinggi, serta merapikan tepi crop secara piksel (*anti-clipping* & *smart whitespace trimming*).
-- **3 Tipe Soal Standar Ujian Modern (SNBT/UTBK & Akademik)** — Pilihan ganda tunggal (*single choice*), pilihan ganda kompleks (*multiple choice*), dan isian singkat/uraian (*short answer*) termasuk dukungan anak soal (`a, b, c, ...`).
+- **Berbagai Tipe Soal Standar Ujian Modern** — Pilihan ganda tunggal (*single choice*), pilihan ganda kompleks (*multiple choice*), dan isian singkat/uraian (*short answer*) termasuk dukungan anak soal (`a, b, c, ...`).
 - **Rendering Rumus & Tabel Otomatis** — Menampilkan ekspresi matematika, fisika, dan reaksi kimia (`\ce{...}`) menggunakan KaTeX serta tabel Markdown terstruktur.
-- **Mode Latihan & Mode Ujian CBT** — Mode Latihan menyediakan cek pembahasan per nomor secara instan; Mode Ujian dilengkapi *countdown timer*, penyimpanan draf otomatis, bendera *Ragu-ragu*, navigasi nomor soal, serta koreksi isian singkat semantik dengan AI.
+- **Dua Mode: Mode Latihan & Mode Ujian CBT** — Mode Latihan menyediakan cek pembahasan per nomor secara instan; Mode Ujian dilengkapi *countdown timer*, penyimpanan draf otomatis, bendera *Ragu-ragu*, navigasi nomor soal, serta koreksi isian singkat semantik dengan AI.
 - **Editor Soal & Kunci Jawaban** — Pemilik kuis dapat menyunting teks soal, rumus LaTeX (dengan *live preview*), tipe soal, pilihan jawaban, hingga kunci jawaban.
 - **Berbagi via Kode 6 Digit & Kontrol Kapasitas** — Setiap paket kuis memiliki kode unik 6 karakter dengan kuota akses awal 10 pengguna yang dapat diperluas secara atomik.
 - **Sistem Kuota & Pembayaran Midtrans** — Pengguna baru mendapatkan 2 kuota gratis (dilengkapi proteksi *anti-farming* email alias & *disposable email*), serta pembelian kuota terintegrasi Midtrans Snap & Webhook SHA-512.
@@ -22,7 +22,7 @@
 - **Payment Gateway:** Midtrans Snap & Core Status API
 - **Rate Limiting:** Upstash Redis REST (dengan *fallback* otomatis ke *in-memory limiter*)
 
-## Struktur Proyek
+## Struktur
 
 ```text
 app/
@@ -58,7 +58,7 @@ tests/                   # Unit tests (LaTeX, crop geometry, payment, security &
    npm install
    ```
 
-2. **Konfigurasi variabel lingkungan**
+2. **Konfigurasi variabel env**
 
    Salin `.env.local.example` menjadi `.env.local` lalu isi kredensial Supabase, Gemini API, dan Midtrans:
 
@@ -85,3 +85,9 @@ npm test          # Menjalankan seluruh unit test
 npm run lint      # Memeriksa kualitas kode dengan ESLint
 npm run build     # Memverifikasi production build Next.js & TypeScript
 ```
+
+## Credits 
+**Owner: gibett**
+- **git:** https://github.com/g1bett
+- **ig:** https://instagram.com/g1bett_
+
