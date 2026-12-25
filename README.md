@@ -89,7 +89,7 @@ npm run build     # Memverifikasi production build Next.js & TypeScript
 ## Credits 
 **Owner: gibett**
 - **git:** https://github.com/g1bett
-- **ig:** https://instagram.com/g1bett_ 
+- **ig:** https://instagram.com/g1bett_ [usn gua "g1bett_" github error ajg diilangin "_"nya]
 
 
 
