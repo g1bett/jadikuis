@@ -5,7 +5,7 @@ import type {
   Question,
   SubGradedDetail,
   UserAnswer,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   UUID_REGEX,
@@ -51,9 +51,7 @@ Untuk setiap item, tentukan apakah "userAnswer" BENAR dibandingkan "referenceAns
 - Anggap salah jika nilai/konsep berbeda, tidak lengkap secara esensial, atau hanya tebakan umum.
 Kembalikan array JSON {id, isCorrect} untuk SETIAP item menggunakan "id" yang persis sama.`;
 
-// ---------------------------------------------------------------------------
 // Answer helpers
-// ---------------------------------------------------------------------------
 
 function parseUserAnswers(value: unknown): Map<number, UserAnswer> {
   const answers = new Map<number, UserAnswer>();
@@ -203,9 +201,7 @@ async function gradeShortAnswersWithAI(
   return results;
 }
 
-// ---------------------------------------------------------------------------
-// Route
-// ---------------------------------------------------------------------------
+// Route handler
 
 export async function POST(request: NextRequest) {
   const csrfError = verifySameOrigin(request);

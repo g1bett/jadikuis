@@ -5,7 +5,7 @@ import type {
   AttemptHistoryItem,
   AttemptMode,
   TryoutWithMeta,
-} from '@/types/examify';
+} from '@/types/tryout';
 
 const COLUMN_PROBE_TTL_MS = 5 * 60 * 1000; // Re-probe every 5 min if migration wasn't applied yet
 

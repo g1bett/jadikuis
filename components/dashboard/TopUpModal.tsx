@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, CreditCard, Loader2, X } from 'lucide-react';
-import { QUOTA_PACKAGES, type QuotaPackageType } from '@/types/examify';
+import { QUOTA_PACKAGES, type QuotaPackageType } from '@/types/tryout';
 import { useDashboard } from './DashboardContext';
 
 interface TopUpModalProps {

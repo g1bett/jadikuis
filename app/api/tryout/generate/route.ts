@@ -6,7 +6,7 @@ import type {
   Question,
   Tryout,
   TryoutPayload,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   getAuthenticatedUser,

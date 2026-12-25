@@ -11,19 +11,12 @@ import {
   Search,
 } from 'lucide-react';
 import { formatDateId } from '@/lib/format';
-import type { SharedTryoutPreview } from '@/types/examify';
+import type { RecentSharedTryoutItem } from '@/lib/server/tryout-summary';
+import type { SharedTryoutPreview } from '@/types/tryout';
 import { EnteringTryoutSkeleton } from '@/components/cbt/EnteringTryoutSkeleton';
 
-interface RecentlyAccessedTryout {
-  id: string;
-  title: string;
-  share_code: string;
-  questionCount: number;
-  accessedAt: string;
-}
-
 interface SharedTryoutClientProps {
-  recentShared: RecentlyAccessedTryout[];
+  recentShared: RecentSharedTryoutItem[];
 }
 
 export function SharedTryoutClient({ recentShared }: SharedTryoutClientProps) {

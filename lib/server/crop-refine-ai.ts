@@ -1,5 +1,5 @@
 import { Type, type Schema } from '@google/genai';
-import type { OptionKey } from '@/types/examify';
+import type { OptionKey } from '@/types/tryout';
 import { isRecord } from '@/lib/server/http';
 import { parseAndNormalizeBox2D, type Box2D } from '@/lib/crop-geometry';
 

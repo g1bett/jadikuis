@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Clock, RotateCcw, Search } from 'lucide-react';
-import type { AttemptHistoryItem } from '@/types/examify';
+import type { AttemptHistoryItem } from '@/types/tryout';
 import { formatDateTimeId, formatDurationId } from '@/lib/format';
 import { Segmented } from '@/components/ui/Primitives';
 import { EnteringTryoutSkeleton } from '@/components/cbt/EnteringTryoutSkeleton';

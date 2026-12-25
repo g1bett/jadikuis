@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDateId, formatDurationId } from '@/lib/format';
-import type { TryoutWithMeta } from '@/types/examify';
+import type { TryoutWithMeta } from '@/types/tryout';
 import { EnteringTryoutSkeleton } from '@/components/cbt/EnteringTryoutSkeleton';
 import { useDashboard } from './DashboardContext';
 

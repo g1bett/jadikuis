@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import type { Transaction } from '@/types/examify';
+import type { Transaction } from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   getAuthenticatedUser,

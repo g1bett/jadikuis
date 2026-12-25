@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { MediaResolution, type Part } from '@google/genai';
-import type { OptionKey } from '@/types/examify';
+import type { OptionKey } from '@/types/tryout';
 import {
   getAuthenticatedUser,
   isRecord,

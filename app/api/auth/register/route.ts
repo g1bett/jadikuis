@@ -17,37 +17,6 @@ export const runtime = 'nodejs';
 
 const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function verifyTurnstileToken(
-  token: string,
-  secretKey: string,
-  clientIp: string
-): Promise<boolean> {
-  if (!token) return false;
-  try {
-    const form = new URLSearchParams();
-    form.set('secret', secretKey);
-    form.set('response', token);
-    if (clientIp && clientIp !== 'unknown') {
-      form.set('remoteip', clientIp);
-    }
-
-    const res = await fetch(
-      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form.toString(),
-        signal: AbortSignal.timeout(5000),
-      }
-    );
-    if (!res.ok) return false;
-    const data = (await res.json()) as { success?: boolean };
-    return data.success === true;
-  } catch {
-    return false;
-  }
-}
-
 export async function POST(request: NextRequest) {
   const csrfError = verifySameOrigin(request);
   if (csrfError) return csrfError;
@@ -74,8 +43,6 @@ export async function POST(request: NextRequest) {
   const email =
     typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  const captchaToken =
-    typeof body.captchaToken === 'string' ? body.captchaToken.trim() : '';
 
   if (fullName.length < 1 || fullName.length > 80) {
     return jsonError('Nama lengkap wajib diisi (maksimal 80 karakter).', 400);
@@ -91,21 +58,6 @@ export async function POST(request: NextRequest) {
   }
   if (password.length < 6 || password.length > 128) {
     return jsonError('Password harus terdiri dari 6 hingga 128 karakter.', 400);
-  }
-
-  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
-  if (turnstileSecret) {
-    const validCaptcha = await verifyTurnstileToken(
-      captchaToken,
-      turnstileSecret,
-      clientIp
-    );
-    if (!validCaptcha) {
-      return jsonError(
-        'Verifikasi keamanan CAPTCHA gagal. Silakan muat ulang halaman dan coba lagi.',
-        400
-      );
-    }
   }
 
   const supabase = await createClient();

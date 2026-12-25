@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Plus, Search } from 'lucide-react';
 import { formatDateId } from '@/lib/format';
-import type { Tryout, TryoutWithMeta } from '@/types/examify';
+import type { Tryout, TryoutWithMeta } from '@/types/tryout';
 import { ScoreBar, Segmented } from '@/components/ui/Primitives';
 import { useDashboard } from './DashboardContext';
 

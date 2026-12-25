@@ -13,7 +13,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import type { Transaction } from '@/types/examify';
+import type { Transaction } from '@/types/tryout';
 import { createClient } from '@/utils/supabase/client';
 import { formatDateId } from '@/lib/format';
 import { useDashboard } from './DashboardContext';

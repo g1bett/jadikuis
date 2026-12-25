@@ -1,6 +1,6 @@
 import type { Part } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { OptionKey, Question } from '@/types/examify';
+import type { OptionKey, Question } from '@/types/tryout';
 import { GEMINI_MODEL, getGeminiClient } from '@/lib/server/gemini';
 import { isTrustedStorageImageUrl } from '@/lib/server/storage';
 import {
@@ -213,7 +213,7 @@ async function runWithConcurrency<T, R>(
  * Collects partial successes even when one batch fails so callers can cache
  * completed batches before reporting an error.
  */
-export async function solveQuestionsInBatches(
+async function solveQuestionsInBatches(
   questionsToSolve: Question[]
 ): Promise<{
   solved: Map<number, SolvedQuestionUpdate>;

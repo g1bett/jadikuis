@@ -4,7 +4,7 @@ import { logError, logWarn } from './logger';
 
 const FAILED_STATUSES = new Set(['cancel', 'deny', 'expire', 'failure']);
 
-export function isMidtransProduction(): boolean {
+function isMidtransProduction(): boolean {
   return process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION?.trim() === 'true';
 }
 
@@ -112,7 +112,7 @@ export function isMidtransFailedStatus(transactionStatus: string): boolean {
   return FAILED_STATUSES.has(transactionStatus);
 }
 
-export type SettleResult =
+type SettleResult =
   | { ok: true; outcome: 'credited'; credited: number; userId: string }
   | { ok: true; outcome: 'idempotent' }
   | { ok: false; outcome: 'amount_mismatch' | 'db_error' };

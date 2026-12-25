@@ -1,7 +1,7 @@
 import { randomInt } from 'crypto';
 
 const SHARE_CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-export const SHARE_CODE_LENGTH = 6;
+const SHARE_CODE_LENGTH = 6;
 export const SHARE_CODE_REGEX = /^[A-Z0-9]{6}$/;
 
 /** Cryptographically random 6-char uppercase alphanumeric code, e.g. `A7X9K2`. */

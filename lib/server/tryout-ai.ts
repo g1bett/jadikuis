@@ -8,17 +8,15 @@ import type {
   QuestionType,
   SubQuestion,
   TryoutPayload,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { isRecord } from '@/lib/server/http';
 import { isTrustedStorageImageUrl } from '@/lib/server/storage';
 import { normalizeLatexText } from '@/lib/latex';
 import { parseAndNormalizeBox2D } from '@/lib/crop-geometry';
 
-// ============================================================================
-// Stage 1: Lightweight Question Extraction Schema (NO ai_answer / ai_explanation)
+// Stage 1: Lightweight question extraction schema (without AI answers/explanations).
 // Includes optional image URLs (for DOCX) and bounding boxes (for PDF / Image)
 // for both question diagrams and option images.
-// ============================================================================
 
 const nullableString: Schema = { type: Type.STRING, nullable: true };
 const nullableStringArray: Schema = {
@@ -169,9 +167,6 @@ export const TRYOUT_RESPONSE_SCHEMA: Schema = {
   propertyOrdering: ['suggested_title', 'questions'],
 };
 
-export const DIAGRAM_NOTE =
-  '[Catatan: Soal ini merujuk pada gambar/grafik di dokumen asli]';
-
 export const TRYOUT_SYSTEM_PROMPT = `Anda adalah asisten ekstraksi soal tryout/CBT untuk pelajar Indonesia.
 Tugas Anda HANYA mengekstrak SEMUA soal dari file dan/atau teks yang diberikan secara akurat dan lengkap, lalu kembalikan JSON sesuai skema. Anda TIDAK perlu mengerjakan soal atau menulis pembahasan pada tahap ini.
 
@@ -212,9 +207,7 @@ Aturan wajib:
 9. "number" adalah nomor urut soal mulai dari 1.
 10. "suggested_title" berupa judul singkat (maks. 80 karakter) yang menggambarkan mata pelajaran/topik soal.`;
 
-// ============================================================================
-// Stage 2: Dedicated Solver & Explanation Schema (runs in small batches)
-// ============================================================================
+// Stage 2: Dedicated solver & explanation schema (runs in small batches)
 
 const nullableSubSolutionsSchema: Schema = {
   type: Type.ARRAY,
@@ -286,9 +279,7 @@ Aturan wajib:
    - Untuk rumus/reaksi kimia, gunakan $\\ce{...}$ (mis. "$\\ce{H2O}$") atau subscript/superscript standar. Jangan memasukkan kalimat narasi panjang ke dalam $...$.
 5. Periksa kembali perhitungan Anda sebelum menetapkan jawaban akhir agar hasil akhir sesuai dengan opsi yang tersedia.`;
 
-// ============================================================================
 // Server-side normalization helpers
-// ============================================================================
 
 const QUESTION_TYPES: readonly QuestionType[] = [
   'single_choice',
@@ -393,7 +384,7 @@ const LEADING_LETTER_REGEX = /^\(?([A-E])(?:[).:\s]|$)/;
  * "B", "b", "A. 12 cm", "(C)", "A, C", "A dan D". Returns sorted unique letters
  * restricted to the available option keys.
  */
-export function extractLetters(values: string[], allowed: Set<string>): string[] {
+function extractLetters(values: string[], allowed: Set<string>): string[] {
   const letters = new Set<string>();
 
   for (const value of values) {
@@ -573,9 +564,6 @@ function normalizeQuestion(
 
   const fileSingle = asLatexString(raw.file_answer_single);
   const fileMultiple = asStringArray(raw.file_answer_multiple);
-  const aiSingle = asLatexString(raw.ai_answer_single);
-  const aiMultiple = asStringArray(raw.ai_answer_multiple);
-  const explanation = asLatexString(raw.ai_explanation) ?? '';
 
   const baseFields = {
     number,
@@ -602,15 +590,14 @@ function normalizeQuestion(
       ...(subQuestions ? { sub_questions: subQuestions } : {}),
       file_answer:
         fileSingle ?? (fileMultiple.length > 0 ? fileMultiple.join(', ') : null),
-      ai_answer: aiSingle ?? (aiMultiple.length > 0 ? aiMultiple.join(', ') : ''),
-      ai_explanation: explanation,
+      ai_answer: '',
+      ai_explanation: '',
     };
   }
 
   const allowed = new Set(Object.keys(options));
 
   if (type === 'single_choice') {
-    const aiLetters = extractLetters(aiSingle ? [aiSingle] : aiMultiple, allowed);
     const fileLetters = extractLetters(
       fileSingle ? [fileSingle] : fileMultiple,
       allowed
@@ -621,16 +608,12 @@ function normalizeQuestion(
       options,
       ...(optionImages ? { option_images: optionImages } : {}),
       file_answer: fileLetters[0] ?? null,
-      ai_answer: aiLetters[0] ?? '',
-      ai_explanation: explanation,
+      ai_answer: '',
+      ai_explanation: '',
     };
   }
 
   // multiple_choice
-  const aiLetters = extractLetters(
-    [...aiMultiple, ...(aiSingle ? [aiSingle] : [])],
-    allowed
-  );
   const fileLetters = extractLetters(
     [...fileMultiple, ...(fileSingle ? [fileSingle] : [])],
     allowed
@@ -641,8 +624,8 @@ function normalizeQuestion(
     options,
     ...(optionImages ? { option_images: optionImages } : {}),
     file_answer: fileLetters.length > 0 ? fileLetters : null,
-    ai_answer: aiLetters,
-    ai_explanation: explanation,
+    ai_answer: [],
+    ai_explanation: '',
   };
 }
 

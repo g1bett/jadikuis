@@ -1,6 +1,6 @@
 'use client';
 
-import type { OptionKey, PendingImageCrop, Question } from '@/types/examify';
+import type { OptionKey, PendingImageCrop, Question } from '@/types/tryout';
 import {
   computeAdaptivePdfScale,
   parseAndNormalizeBox2D,

@@ -10,7 +10,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { PendingImageCrop, Tryout } from '@/types/examify';
+import type { PendingImageCrop, Tryout } from '@/types/tryout';
 import { cropPendingImagesFromFile } from '@/lib/client/crop-question-images';
 import { Segmented } from '@/components/ui/Primitives';
 import { useDashboard } from './DashboardContext';

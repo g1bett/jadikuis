@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
-import type { Profile } from '@/types/examify';
+import type { Profile } from '@/types/tryout';
 import { DashboardProvider, type ToastType } from './DashboardContext';
 import { Logo } from '@/components/Logo';
 

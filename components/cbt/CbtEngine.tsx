@@ -25,7 +25,7 @@ import type {
   QuestionType,
   Tryout,
   UserAnswer,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { formatDurationId } from '@/lib/format';
 import { LatexText, hasEmbeddedTable } from '@/components/LatexText';
 import { Segmented } from '@/components/ui/Primitives';
@@ -66,7 +66,7 @@ function getDraftStorageKey(
   tryoutId: string,
   mode: 'practice' | 'exam'
 ): string {
-  return `examify:cbt-draft:v1:${userId ?? 'anon'}:${tryoutId}:${mode}`;
+  return `jadikuis:cbt-draft:v1:${userId ?? 'anon'}:${tryoutId}:${mode}`;
 }
 
 function sanitizeAnswersRecord(raw: unknown): Record<number, UserAnswer> {

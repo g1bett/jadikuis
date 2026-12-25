@@ -41,15 +41,6 @@
     0 12px 28px -10px rgba(27, 30, 38, 0.09);
   --jk-shadow-lg: 0 8px 20px -6px rgba(27, 30, 38, 0.1),
     0 24px 56px -16px rgba(27, 30, 38, 0.2);
-
-  /* Legacy alias variables */
-  --brand-primary: var(--jk-brand);
-  --brand-accent: var(--jk-green);
-  --brand-dark: var(--jk-ink);
-  --brand-muted: var(--jk-muted);
-  --brand-bg: var(--jk-surface);
-  --background: var(--jk-paper);
-  --foreground: var(--jk-ink);
 }
 
 body {
@@ -66,7 +57,7 @@ body {
 }
 
 @layer components {
-  /* ---------- Typography ---------- */
+  /* Typography */
 
   .jk-display {
     font-family: var(--jk-font-display), ui-serif, Georgia, serif;
@@ -110,7 +101,7 @@ body {
     text-decoration-color: var(--jk-brand);
   }
 
-  /* ---------- Surfaces ---------- */
+  /* Surfaces */
 
   .jk-card {
     background: var(--jk-surface);
@@ -148,7 +139,7 @@ body {
       var(--jk-paper);
   }
 
-  /* ---------- Buttons ---------- */
+  /* Buttons */
 
   .jk-btn {
     display: inline-flex;
@@ -205,13 +196,6 @@ body {
   .jk-btn-soft:hover:not(:disabled) {
     background: #e0e9fb;
   }
-  .jk-btn-ink {
-    background: var(--jk-ink);
-    color: #fff;
-  }
-  .jk-btn-ink:hover:not(:disabled) {
-    background: #2f3440;
-  }
   .jk-btn-outline {
     background: var(--jk-surface);
     border-color: var(--jk-line-strong);
@@ -256,7 +240,7 @@ body {
     cursor: not-allowed;
   }
 
-  /* ---------- Inputs ---------- */
+  /* Inputs */
 
   .jk-label {
     display: block;
@@ -304,7 +288,7 @@ body {
     background-position: right 12px center;
   }
 
-  /* ---------- Chips ---------- */
+  /* Chips */
 
   .jk-chip {
     display: inline-flex;
@@ -336,7 +320,7 @@ body {
     color: var(--jk-brand-ink);
   }
 
-  /* ---------- Answer-sheet bubbles (LJK motif) ---------- */
+  /* Answer-sheet bubbles (LJK motif) */
 
   .jk-bubble {
     display: inline-flex;
@@ -385,13 +369,10 @@ body {
     box-shadow: 0 0 0 2px var(--jk-surface), 0 0 0 4px var(--jk-brand);
   }
 
-  /* ---------- Motion ---------- */
+  /* Motion */
 
   .jk-fade-in {
     animation: jk-fade 0.26s ease-out both;
-  }
-  .jk-sheet-in {
-    animation: jk-sheet 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .jk-pop-in {
     animation: jk-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -406,7 +387,7 @@ body {
   }
 }
 
-/* ---------- KaTeX math rendering polish ---------- */
+/* KaTeX math rendering polish */
 
 .katex-block .katex-display {
   margin: 0.3rem 0;
@@ -425,16 +406,6 @@ body {
     opacity: 0;
   }
   to {
-    opacity: 1;
-  }
-}
-@keyframes jk-sheet {
-  from {
-    transform: translateX(28px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
     opacity: 1;
   }
 }

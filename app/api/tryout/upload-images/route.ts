@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import type { OptionKey, Question, Tryout } from '@/types/examify';
+import type { OptionKey, Question, Tryout } from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   UUID_REGEX,

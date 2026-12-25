@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import type { QuotaPackageType } from '@/types/examify';
+import type { QuotaPackageType } from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   getAuthenticatedUser,

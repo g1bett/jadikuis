@@ -1,4 +1,4 @@
-type LogLevel = 'info' | 'warn' | 'error';
+type LogLevel = 'warn' | 'error';
 
 interface LogContext {
   [key: string]: unknown;
@@ -38,10 +38,8 @@ function emitLog(
   const line = JSON.stringify(payload);
   if (level === 'error') {
     console.error(line);
-  } else if (level === 'warn') {
-    console.warn(line);
   } else {
-    console.info(line);
+    console.warn(line);
   }
 
   // Optional non-blocking critical alert forwarding (Discord/Slack/custom monitoring webhook)
@@ -65,10 +63,6 @@ function emitLog(
       });
     }
   }
-}
-
-export function logInfo(scope: string, message: string, context?: LogContext): void {
-  emitLog('info', scope, message, context);
 }
 
 export function logWarn(

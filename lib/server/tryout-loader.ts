@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/utils/supabase/admin';
 import { getCachedUser } from '@/lib/server/auth';
 import { UUID_REGEX } from '@/lib/server/http';
-import type { Tryout } from '@/types/examify';
+import type { Tryout } from '@/types/tryout';
 
 export interface AccessibleTryoutResult {
   tryout: Tryout;

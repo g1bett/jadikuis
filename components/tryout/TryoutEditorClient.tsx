@@ -22,7 +22,7 @@ import type {
   QuestionOptions,
   QuestionType,
   Tryout,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { LatexText } from '@/components/LatexText';
 
 interface TryoutEditorClientProps {

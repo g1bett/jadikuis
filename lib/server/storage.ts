@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export const QUESTION_IMAGES_BUCKET = 'question-images';
-export const TRYOUT_UPLOADS_BUCKET = 'tryout-uploads';
-export const AVATARS_BUCKET = 'avatars';
+const QUESTION_IMAGES_BUCKET = 'question-images';
+const TRYOUT_UPLOADS_BUCKET = 'tryout-uploads';
+const AVATARS_BUCKET = 'avatars';
 
 let bucketEnsured = false;
 let uploadsBucketEnsured = false;
@@ -98,7 +98,7 @@ export async function uploadQuestionImage(
  * Ensures the private `tryout-uploads` bucket exists for direct browser-to-Supabase
  * large file uploads (bypasses Vercel/serverless 4.5 MB request body limits).
  */
-export async function ensureTryoutUploadsBucket(
+async function ensureTryoutUploadsBucket(
   admin: SupabaseClient
 ): Promise<void> {
   if (uploadsBucketEnsured) return;
@@ -190,7 +190,7 @@ export async function deleteTryoutUpload(
 /**
  * Ensures the public `avatars` bucket exists in Supabase Storage.
  */
-export async function ensureAvatarsBucket(
+async function ensureAvatarsBucket(
   admin: SupabaseClient
 ): Promise<void> {
   if (avatarsBucketEnsured) return;
@@ -421,7 +421,7 @@ export async function cleanupStaleTempUploads(
   }
 }
 
-export type DetectedImageMime =
+type DetectedImageMime =
   | 'image/png'
   | 'image/jpeg'
   | 'image/gif'

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext } from 'react';
-import type { Profile } from '@/types/examify';
+import type { Profile } from '@/types/tryout';
 
 export type ToastType = 'info' | 'success' | 'error';
 

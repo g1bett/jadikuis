@@ -50,7 +50,7 @@ const DISPOSABLE_EMAIL_DOMAINS = new Set<string>([
   'tempmailaddress.com',
   'tempmailo.com',
   'throwawaymail.com',
-  'TMailor.com'.toLowerCase(),
+  'tmailor.com',
   'trashmail.com',
   'trashmail.de',
   'trashmail.net',
@@ -60,7 +60,7 @@ const DISPOSABLE_EMAIL_DOMAINS = new Set<string>([
   'yopmail.net',
 ]);
 
-export function extractEmailDomain(email: string): string | null {
+function extractEmailDomain(email: string): string | null {
   const trimmed = email.trim().toLowerCase();
   const atIndex = trimmed.lastIndexOf('@');
   if (atIndex <= 0 || atIndex === trimmed.length - 1) return null;

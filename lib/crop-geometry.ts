@@ -1,6 +1,6 @@
 export type Box2D = [number, number, number, number]; // [ymin, xmin, ymax, xmax] in 0..1000
 
-export interface PixelRect {
+interface PixelRect {
   sx: number;
   sy: number;
   ex: number;
@@ -133,9 +133,7 @@ export function computeAdaptivePdfScale(
   return Math.max(1.0, scale);
 }
 
-// ============================================================================
-// Pixel-Aware Smart Snapping (Anti-Clipping + Whitespace Trim + Clean Margin)
-// ============================================================================
+// Pixel-aware smart snapping (anti-clipping, whitespace trim, clean margin)
 
 interface BackgroundEstimate {
   r: number;

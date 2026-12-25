@@ -681,9 +681,7 @@ function findBareMathEnvironmentEnd(
   return depth === 0 ? cursor : -1;
 }
 
-// ============================================================================
 // Auto-detection of unwrapped (bare) LaTeX in plain text segments
-// ============================================================================
 
 const TWO_ARG_COMMANDS = new Set([
   'frac',
@@ -1184,9 +1182,7 @@ export function parseLatexSegments(rawInput: string): TextSegment[] {
   return merged.filter((seg) => seg.content.length > 0);
 }
 
-// ============================================================================
-// KaTeX Expression Sanitization & Error-Recovery Helpers
-// ============================================================================
+// KaTeX expression sanitization and error-recovery helpers
 
 const TEXT_LIKE_COMMANDS = new Set([
   'text',

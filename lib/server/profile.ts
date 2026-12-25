@@ -2,7 +2,7 @@ import { cache } from 'react';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { isDisposableEmail } from '@/lib/disposable-emails';
-import type { Profile } from '@/types/examify';
+import type { Profile } from '@/types/tryout';
 
 function extractUserMetadata(user: User): {
   metadataAvatar: string | null;

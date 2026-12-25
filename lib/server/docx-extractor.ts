@@ -30,7 +30,7 @@ function htmlToStructuredText(html: string): string {
     html
       // Preserve image placeholder markers emitted by our convertImage handler
       .replace(
-        /<img[^>]*data-examify-url="([^"]+)"[^>]*\/?>/gi,
+        /<img[^>]*data-jadikuis-url="([^"]+)"[^>]*\/?>/gi,
         '\n[IMAGE_URL: $1]\n'
       )
       .replace(/<br\s*\/?>/gi, '\n')
@@ -106,7 +106,7 @@ export async function extractDocxWithImages(
           uploadedUrls.push(publicUrl);
           return {
             src: publicUrl,
-            'data-examify-url': publicUrl,
+            'data-jadikuis-url': publicUrl,
           };
         } catch (err) {
           console.warn('[docx] Failed to upload embedded image:', err);

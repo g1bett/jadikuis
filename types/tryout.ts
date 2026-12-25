@@ -156,7 +156,7 @@ export interface Transaction {
 
 export type QuotaPackageType = '1_quota' | '10_quota' | '20_quota';
 
-export interface QuotaPackage {
+interface QuotaPackage {
   id: QuotaPackageType;
   quota: number;
   amount: number;

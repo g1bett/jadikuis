@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
-import type { Question, UserAnswer } from '@/types/examify';
+import type { Question, UserAnswer } from '@/types/tryout';
 import { LatexText } from '@/components/LatexText';
 
 export function formatAnswerDisplay(

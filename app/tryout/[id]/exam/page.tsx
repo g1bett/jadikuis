@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import type { Question, Tryout } from '@/types/examify';
+import type { Question, Tryout } from '@/types/tryout';
 import { loadAccessibleTryout } from '@/lib/server/tryout-loader';
 import { needsAiSolution } from '@/lib/server/tryout-ai';
 import { CbtEngine } from '@/components/cbt/CbtEngine';

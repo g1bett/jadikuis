@@ -7,7 +7,7 @@ import type {
   QuestionType,
   SubQuestion,
   Tryout,
-} from '@/types/examify';
+} from '@/types/tryout';
 import { createAdminClient } from '@/utils/supabase/admin';
 import {
   UUID_REGEX,
